@@ -42,13 +42,16 @@ while [ $(($(perl -e 'print time') - start)) -lt "$SECONDS_TO_RUN" ]; do
 	./busstress stall 25 1 > /dev/null & pids="$pids $!"
 	./csptap -c 200 > /dev/null 2>&1 &
 	tap=$!
-	./busstress inject 27 26 5000 > /dev/null & pids="$pids $!"
+	./busstress inject 27 26 1000000 > /dev/null &
+	inject=$!
 	./cspnode -a 23 -n attacker -p 16 -c 2 -k -q > /dev/null 2>&1 & pids="$pids $!"
 	# Meanwhile an honest node pings another and the router.
 	out=$(./cspnode -a 26 -n check -p 21 -c 50 -q 2>&1 | grep "pings answered")
 	got=${out%% of*}; asked=$((asked + 50)); answered=$((answered + ${got:-0}))
 	out=$(./cspnode -a 26 -n check -p 16 -c 50 -q 2>&1 | grep "pings answered")
 	got=${out%% of*}; rasked=$((rasked + 50)); ranswered=$((ranswered + ${got:-0}))
+	kill $inject 2> /dev/null
+	wait $inject 2> /dev/null
 	# shellcheck disable=SC2086
 	wait $pids
 	kill $tap 2> /dev/null
@@ -68,7 +71,8 @@ echo "pings from one honest node to another during the abuse: $answered of $aske
 echo "pings to the router itself while it was being flooded:  $ranswered of $rasked answered (it sheds load from local nodes to keep buffers for the outside links)"
 echo "cspd memory at the start: $first"
 echo "cspd memory at the end:   $last"
-grep "free buffers\|refused\|pushed" /dev/csp/stats
+grep -e "free buffers" -e "refused" -e "pushed" /dev/csp/stats
+unasked=$(sed -n 's/.*not asked for \([0-9]*\),.*/\1/p' /dev/csp/stats)
 fail=0
 check() { # <description> <command...>
 	local desc=$1; shift
@@ -84,5 +88,7 @@ check "every ping was answered ($answered of $asked)" all_answered
 check "memory use never changed (${worst:-$last})" steady_memory
 check "every libcsp buffer is back" buffers_back
 check "no address was left behind" one_node
+injected() { [ "${unasked:-0}" -gt 1000 ]; }
+check "frames injected at the honest node's reply ports were refused all along (${unasked:-0})" injected
 slay -f cspnode busstress csptap cspd > /dev/null 2>&1
 exit $fail

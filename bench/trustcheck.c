@@ -12,18 +12,20 @@
  *       Sends one CMP "read memory" request for address 0x10, four bytes.
  *       libcsp's handler does memcpy() from whatever address it is given.
  *
- *   trustcheck -t zmq|bus -a <addr> -d <server> [-n count] ask
+ *   trustcheck -t zmq|bus -a <addr> -d <server> [-n count] [-f <node>] ask
  *       Asks the server for its free memory, count times (default 200), with
  *       libcsp's own csp_get_memfree(), and says how many answers were the
- *       server's and how many were FORGED_VALUE.
+ *       server's and how many were FORGED_VALUE. With -f it pings that node
+ *       first, from every reply port, as a node with other business would.
  *
- *   trustcheck -t zmq|bus -a <addr> -d <asker> [-n seconds] [-p microseconds] forge
+ *   trustcheck -t zmq|bus -a <addr> -d <asker> [-n seconds] [-p microseconds] [-s port] forge
  *       A third node. Sends frames to the asker's reply ports that look like
  *       free memory answers saying FORGED_VALUE, with libcsp's own
  *       csp_sendto(). libcsp matches an answer to a request by port, not by
  *       sender, so whichever arrives first is taken. -p is the pause between
  *       rounds of eight frames (default 300): the forger only has to send
- *       more often than the real answer takes to come back.
+ *       more often than the real answer takes to come back. -s is the port
+ *       the frames claim to come from (default: the free memory service).
  *
  * Nothing here is modified libcsp. The handler, the request and the hub are
  * upstream's.
@@ -67,14 +69,16 @@ static void * task_alive(void * param) {
 int main(int argc, char ** argv) {
 
 	const char * transport = "zmq";
-	int addr = -1, dst = -1, count = 0, pause_us = 300, opt;
-	while ((opt = getopt(argc, argv, "t:a:d:n:p:")) != -1) {
+	int addr = -1, dst = -1, count = 0, pause_us = 300, first = -1, sport = CSP_MEMFREE, opt;
+	while ((opt = getopt(argc, argv, "t:a:d:n:p:f:s:")) != -1) {
 		switch (opt) {
 			case 't': transport = optarg; break;
 			case 'a': addr = atoi(optarg); break;
 			case 'd': dst = atoi(optarg); break;
 			case 'n': count = atoi(optarg); break;
 			case 'p': pause_us = atoi(optarg); break;
+			case 'f': first = atoi(optarg); break;
+			case 's': sport = atoi(optarg); break;
 			default: return 2;
 		}
 	}
@@ -147,6 +151,14 @@ int main(int argc, char ** argv) {
 		return 0;
 	}
 	if (strcmp(mode, "ask") == 0) {
+		if (first >= 0) {
+			/* Have dealings with another node first, so that a router which
+			 * remembers whom this node asked has that node on record. */
+			for (int i = 0; i < 8; i++) {
+				csp_ping((uint16_t)first, 20, 8, CSP_O_NONE);
+			}
+			printf("pinged node %d eight times first, once from each reply port\n", first);
+		}
 		int asked = count > 0 ? count : 200, real = 0, forged = 0, none = 0;
 		uint32_t last_real = 0;
 		for (int i = 0; i < asked; i++) {
@@ -181,7 +193,7 @@ int main(int argc, char ** argv) {
 				uint32_t value = __builtin_bswap32(FORGED_VALUE); /* big endian on the wire; both QNX targets here are little endian */
 				memcpy(packet->data, &value, sizeof(value));
 				packet->length = sizeof(value);
-				csp_sendto(CSP_PRIO_NORM, (uint16_t)dst, port, CSP_MEMFREE, CSP_O_CRC32, packet);
+				csp_sendto(CSP_PRIO_NORM, (uint16_t)dst, port, (uint8_t)sport, CSP_O_CRC32, packet);
 				sent++;
 			}
 			usleep((useconds_t)pause_us);

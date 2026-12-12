@@ -55,6 +55,7 @@ The address is then recorded against the open file and the sender's process id. 
 - The caller is the process that claimed the address. A forked child or a process that was passed the descriptor gets `EPERM`.
 - The source address in the frame is the address the connection claimed. A mismatch is refused with `EPERM`, counted and logged. This is only possible because the kernel identifies the connection. A proxy on a socket has no such knowledge.
 - With `-R`, the node is inside its sending rate. Over it, `EAGAIN`, and the refusal is counted against the sender.
+- With `-S`, a frame to another node's reply port is an answer that node asked this one for (see "Answers nobody asked for").
 - No `-D src:dst:port` rule forbids it. `-D 19:17:11` says the process holding address 19 may not send to port 11 of address 17, whatever it claims to be, because it cannot claim to be anyone else. A broadcast is no way round a rule: it is delivered to everyone except the receivers a rule protects. The same rules apply to frames arriving from outside links and to `cspd`'s own services. Refused frames get `EACCES` and are counted. Rules look at one frame at a time and one direction, so a reply is matched on its own addresses and port.
 
 A frame that is refused for any of these reasons leaves no trace on the tap or in the sender's counters.
@@ -119,7 +120,7 @@ libcsp is designed for a bus where every node is trusted, which is a reasonable 
 | flood a node | frames queue or drop first come first served | drops are per node, urgent frames go first, optional rate limit |
 | mark its own flood critical to jump every queue | priority is not looked at | `-C` gives an address a ceiling; more urgent frames are carried at the ceiling |
 | send to a node or port it has no business with | accepted | `EACCES` with a `-D` rule |
-| drop frames into another node's open request | accepted: a reply is matched by port, not by sender | `EACCES` with `-S`: a reply port takes only answers the node asked for |
+| answer a request that another node made | accepted: a reply is matched by port, not by sender | `EACCES` with `-S`, for a node that was not asked (limits below) |
 | flood the log | n/a | ten refusals a second are logged, the rest counted |
 | send malformed or oversized frames | parsed from a byte stream | the kernel gives the true length, `EINVAL` or `EMSGSIZE` |
 | listen to everyone's traffic | any subscriber can | a file permission, or a policy rule |
@@ -132,7 +133,7 @@ The "stock" column is not a guess for the management requests. `bench/run-trustc
 
 ### Answers nobody asked for (`-S`)
 
-The soak test found this one. An honest node pinging another lost about one ping in eight while a third node flooded the bus, although `cspd` had delivered everything. The cause is in how libcsp finds the connection for an incoming frame: for a connection the node opened itself, only the destination port has to match (`csp_conn_find_existing()` says so in its comment, and gives the reason: answers to a broadcast come from anyone). A node's requests go out from ports 17 and up, so a frame sent to one of those ports is taken as the answer to whatever request is using it, whoever sent it. A ping then fails, because what came back is not the echo.
+The soak test found this one. An honest node pinging another lost roughly one ping in eight in my trial runs while a third node flooded the bus, although `cspd` had delivered everything. The cause is in how libcsp finds the connection for an incoming frame: for a connection the node opened itself, only the destination port has to match (`csp_conn_find_existing()` says so in its comment, and gives the reason: answers to a broadcast come from anyone). A node's requests go out from ports 17 and up, so a frame sent to one of those ports is taken as the answer to whatever request is using it, whoever sent it. A ping then fails, because what came back is not the echo.
 
 For other requests it is worse than failing, because the false answer is believed. `bench/run-trustcheck.sh` (parts 3 to 5, log in `results/qnx-x86_64/trustcheck.log`) has node 17 ask node 18 for its free memory 200 times with libcsp's own `csp_get_memfree()`, while node 23 sends frames saying "12345 bytes free" to node 17's reply ports with libcsp's own `csp_sendto()`:
 
@@ -142,18 +143,19 @@ For other requests it is worse than failing, because the false answer is believe
 | `cspd` with its defaults | 1 | 199 | 0 |
 | `cspd -S 16` | 200 | 0 | 0 |
 
-It is a race, and the forger wins it by sending more often than the real answer takes to come back: a round of eight frames every millisecond or so on the hub, faster behind `cspd` where answers come back sooner. Other runs gave 196 to 200 false answers. When I let the forger go at full speed on the hub, some runs ended with no answers of any kind reaching node 17, which is the hub being overloaded and not this weakness, so the script paces it.
+It is a race, and the forger wins it by sending more often than the real answer takes to come back: a round of eight frames every two milliseconds or so on the hub, faster behind `cspd` where answers come back sooner. Other runs gave 196 to 200 false answers. When I let the forger go at full speed on the hub, some runs ended with no answers of any kind reaching node 17, which is the hub being overloaded and not this weakness, so the script paces it.
 
-libcsp could compare the sender's address too, but on a shared hub an address is whatever the sender writes in the header, so that would only move the problem. The router is the one place that knows who sent a frame. With `-S 16`, `cspd` treats ports above 16 as reply ports (16 is libcsp's default for the highest port a node can bind). When a node sends from one of its reply ports, `cspd` notes whom it asked and on which ports. A frame to a reply port is delivered only if it comes from the node that was asked, from the port that was asked, and goes to the port the request came from. Everything else is refused with `EACCES`, counted, and logged with both names. In the stress test a node under this attack completes 10 to 13 pings of 200 without `-S` and 200 of 200 with it.
+libcsp could compare the sender's address too, but on a shared hub an address is whatever the sender writes in the header, so that would only move the problem. The router is the one place that knows who sent a frame. With `-S 16`, `cspd` treats ports above 16 as reply ports (16 is libcsp's default for the highest port a node can bind). When a node sends from one of its reply ports, `cspd` notes whom it asked and on which ports. A frame to a reply port is delivered only if it comes from the node that was asked, from the port that was asked, and goes to the port the request came from. Everything else is refused with `EACCES`, counted, and logged with the sender's name. In the stress test a node under this attack completes 7 to 13 pings of 200 without `-S` and 200 of 200 with it.
 
 It is off unless asked for, because it has to know where the nodes' reply ports start, and it has limits:
 
-- `cspd` remembers the last 16 requests of each node. A node with more than 16 conversations open at once to different peers would lose answers to the oldest.
-- A remembered request does not expire, so a node that was asked once can keep sending to that port until 16 newer requests have replaced the entry.
+- `cspd` keeps one entry for each reply port of each node, sixteen at most. libcsp as shipped uses eight. A request to someone new from the same port replaces the entry, so a node that was asked earlier loses its right to answer there.
+- That replacement happens when the new request reaches `cspd`, and the node's own libcsp starts accepting frames on the port an instant before. A node that was asked earlier and is sending all the time can land one frame in that gap. Part 6 of `bench/run-trustcheck.sh` sets this up: it lets 1 or 2 false answers in of 200, where the first version of the check let in all 200.
+- An entry does not expire by time. A node that was asked keeps its right to answer on that port until the port is used for something else, or until its address changes hands, when every entry naming it is dropped.
 - A request sent by broadcast may be answered by anyone.
-- It needs the source address to be true, which `cspd` enforces for local nodes. For frames from an outside link it is only as good as that link.
+- A frame from an outside link that claims an address on this bus is refused, with or without `-S`. Beyond that, a frame from outside is only as trustworthy as its link.
 
-`cspd/test/stress-test.sh` does all of this to a running `cspd`, with 100,000 random writes, reads and devctls on top, and checks that the other nodes get every ping answered throughout and that `cspd`'s memory use has not changed. `cspd/test/soak-test.sh` keeps the abuse up for as long as it is told to (ten minutes for the log in `results/`), with every defence switched on, and checks the same things at the end.
+`cspd/test/stress-test.sh` does all of this to a running `cspd`, with 100,000 random writes, reads and devctls on top, and checks that the other nodes get every ping answered throughout and that `cspd`'s memory use has not changed. `cspd/test/soak-test.sh` keeps the abuse up for as long as it is told to (ten minutes for the log in `results/`), with a reservation, a rule, a priority ceiling and the reply check on, and checks the same things at the end.
 
 ## Privilege
 
@@ -173,7 +175,7 @@ File permissions say which user may open `/dev/csp/bus`. A QNX security policy s
 - only `cspnode_t` and `csptap_t` may open a connection to it
 - `cspd_t__run` is allowed nothing
 
-`cspd/test/secpol-test.sh` checks this on a target that enforces the policy (`results/qnx-x86_64/cspd-secpol.log`, 10 of 10). A copy of `cspd` started under a node's type is refused by the kernel before it can register anything. A process of a type not on the list gets `Operation not permitted` from `open()`, as root.
+`cspd/test/secpol-test.sh` checks this on a target that enforces the policy (`results/qnx-x86_64/cspd-secpol.log`, 11 of 11). A copy of `cspd` started under a node's type is refused by the kernel before it can register anything. A process of a type not on the list gets `Operation not permitted` from `open()`, as root.
 
 The rules were not written by hand. QNX's policy generator wrote them by watching the programs run:
 

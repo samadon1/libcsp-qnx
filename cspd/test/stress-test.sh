@@ -204,8 +204,9 @@ start_cspd -S 16
 sleep 0.5
 ./busstress inject 20 26 200000 > inject.out & p=$!
 expect "with -S, a node pings while another injects frames at its reply ports: every ping answered" "200 of 200" ./cspnode -a 26 -n check -p 21 -c 200 -q
-expect "the refusals are counted" "not asked for [1-9][0-9]*," cat /dev/csp/stats
-expect "and logged with the reason" "refused frame from node 20 (inject) to 26 port [0-9]*: node 26 did not ask for it" sudo -n slog2info -b cspd
+expect "the refusals are counted" "not asked for [1-9][0-9][0-9][0-9]*," cat /dev/csp/stats
+cspd_pid=$(pidin -p cspd -F "%a" | sed -n 2p | tr -d ' ')
+expect "and logged with the reason" "cspd\.$cspd_pid .*refused frame from node 20 (inject) to 26 port [0-9]*: node 26 did not ask for it" sudo -n slog2info -b cspd
 wait $p; sed 's/^/      /' inject.out
 expect "not one injected frame was accepted" "inject: 20 -> 26, 0 accepted" cat inject.out
 expect "the router's own answers still arrive" "50 of 50" alive 16

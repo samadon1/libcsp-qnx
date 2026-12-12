@@ -47,7 +47,7 @@ grep "refused" cspd.log | sed 's/^/    /'
 quiet
 echo
 
-# forged <transport> <pause>: node 17 asks node 18, node 23 answers for it,
+# forged <transport> <pause> <part>: node 17 asks node 18, node 23 answers for it,
 # sending a round of eight frames and then pausing that many microseconds.
 forged() {
 	./trustcheck -t "$1" -a 18 victim > victim.out 2>&1 &
@@ -58,7 +58,7 @@ forged() {
 	forger=$!
 	sleep 1.5
 	echo "while node 23 sends its own answers to node 17:"
-	./trustcheck -t "$1" -a 17 -d 18 ask | sed 's/^/    /'
+	./trustcheck -t "$1" -a 17 -d 18 ask | tee "part$3.out" | sed 's/^/    /'
 	wait $forger
 	sed 's/^/    /' forge.out | grep -v "Failed to get csp_buffer"
 }
@@ -68,7 +68,7 @@ echo "== 3. Forged answers on libcsp's ZeroMQ hub. Node 17 asks node 18 how much
 sleep 0.5
 # A round trip through the hub takes over a millisecond, so the forger can
 # go slowly. Faster, and the hub itself falls over, which is a different test.
-forged zmq 1000
+forged zmq 1000 3
 quiet
 echo
 
@@ -76,7 +76,7 @@ echo "== 4. The same behind cspd with its defaults."
 # shellcheck disable=SC2024
 sudo -n ./cspd -U "$ID" > cspd.log 2>&1 &
 for _ in 1 2 3 4 5 6 7 8 9 10; do [ -e /dev/csp/bus ] && break; sleep 0.2; done
-forged bus 300
+forged bus 300 4
 quiet
 echo
 
@@ -84,6 +84,32 @@ echo "== 5. The same behind cspd started with -S 16 (a reply port takes only wha
 # shellcheck disable=SC2024
 sudo -n ./cspd -U "$ID" -S 16 > cspd.log 2>&1 &
 for _ in 1 2 3 4 5 6 7 8 9 10; do [ -e /dev/csp/bus ] && break; sleep 0.2; done
-forged bus 300
+forged bus 300 5
 grep "not asked for" /dev/csp/stats | sed 's/^ */cspd counted: /'
 quiet
+echo
+
+echo "== 6. With -S 16 again, but node 17 has pinged node 23 before, and node 23 answers from the ping port."
+# shellcheck disable=SC2024
+sudo -n ./cspd -U "$ID" -S 16 > cspd.log 2>&1 &
+for _ in 1 2 3 4 5 6 7 8 9 10; do [ -e /dev/csp/bus ] && break; sleep 0.2; done
+./trustcheck -t bus -a 18 victim > victim.out 2>&1 &
+./trustcheck -t bus -a 23 -d 17 -n 10 -p 300 -s 1 forge > forge.out 2>&1 &
+forger=$!
+sleep 2
+./trustcheck -t bus -a 17 -d 18 -f 23 ask | tee part6.out | sed 's/^/    /'
+wait $forger
+sed 's/^/    /' forge.out
+grep "not asked for" /dev/csp/stats | sed 's/^ */cspd counted: /'
+quiet
+
+# The parts that are about cspd have a right answer.
+status=0
+grep -q "200 answers from node 18" part5.out || { echo "FAIL  part 5: a false answer got through -S"; status=1; }
+# In part 6 node 23 can win once on each of the eight reply ports: in the
+# instant after node 17 opens a new request there and before that request
+# reaches cspd, which is when cspd learns the port has a new use.
+false6=$(sed -n 's/.* \([0-9]*\) times told .*/\1/p' part6.out)
+[ -n "$false6" ] && [ "$false6" -le 8 ] || { echo "FAIL  part 6: a node asked earlier could still answer for another ($false6 times)"; status=1; }
+[ $status = 0 ] && echo "PASS  with -S: every answer was the real one in part 5, and all but $false6 (at most 8 possible) in part 6"
+exit $status
