@@ -2,6 +2,7 @@
  * cspd: the CSP bus as a QNX resource manager.
  *
  *   /dev/csp/bus     join the bus, then read() and write() CSP frames
+ *   /dev/csp/tap     read() every frame that crosses the bus (monitoring)
  *   /dev/csp/nodes   who is attached (text)
  *   /dev/csp/stats   interface and router counters (text)
  *
@@ -36,6 +37,7 @@ struct cspd_ocb;
 #include <errno.h>
 #include <fcntl.h>
 #include <grp.h>
+#include <limits.h>
 #include <pthread.h>
 #include <signal.h>
 #include <stdarg.h>
@@ -54,6 +56,7 @@ struct cspd_ocb;
 #include <secpol/secpol.h>
 
 #define MAX_NODES   32
+#define MAX_TAPS    4
 #define QUEUE_LEN   16
 #define FRAME_MAX   (CSP_BUFFER_SIZE + CSP_PACKET_PADDING_BYTES)
 #define TEXT_MAX    8192
@@ -61,7 +64,7 @@ struct cspd_ocb;
 #define ROUTER_RESERVE 4        /* libcsp buffers local nodes may not use up */
 #define LOG_PER_SECOND 10       /* refusals logged per second, the rest counted */
 
-enum { DEV_BUS, DEV_NODES, DEV_STATS };
+enum { DEV_BUS, DEV_NODES, DEV_STATS, DEV_TAP, DEV_COUNT };
 
 struct cspd_attr {
 	iofunc_attr_t hdr;
@@ -81,17 +84,25 @@ typedef struct {
 	int reader_coid;
 	size_t reader_max;
 
-	/* Frames waiting for a read() */
+	/* Frames waiting for a read(). Not a FIFO: the most urgent frame (CSP
+	 * priority, then age) is read first, and when the queue is full a
+	 * more urgent frame pushes out the least urgent one. */
 	uint8_t frame[QUEUE_LEN][FRAME_MAX];
-	uint16_t frame_len[QUEUE_LEN];
-	unsigned int head;
+	uint16_t frame_len[QUEUE_LEN]; /* 0: slot is free */
+	uint8_t frame_prio[QUEUE_LEN];
+	uint32_t frame_seq[QUEUE_LEN];
+	uint32_t seq;
 	unsigned int count;
+
+	/* Clients waiting in poll() or select() */
+	iofunc_notify_t notify[3];
 
 	uint32_t from_node;     /* frames accepted from the process */
 	uint32_t to_node;       /* frames handed to the process */
 	uint32_t drop_full;     /* dropped, process not reading fast enough */
 	uint32_t drop_spoof;    /* refused, source address not its own */
 	uint32_t drop_rate;     /* refused, sending faster than allowed */
+	uint32_t pushed_out;    /* of drop_full: made way for a more urgent frame */
 
 	/* Token bucket for -R */
 	uint64_t token_time;
@@ -107,8 +118,9 @@ struct cspd_ocb {
 };
 
 static node_t nodes[MAX_NODES];
+static node_t taps[MAX_TAPS];          /* readers of /dev/csp/tap, same queue as a node */
 static pthread_mutex_t nodes_lock = PTHREAD_MUTEX_INITIALIZER;
-static uint32_t stat_attach, stat_detach, stat_noroute, stat_switched, stat_denied, stat_unlogged;
+static uint32_t stat_attach, stat_detach, stat_noroute, stat_switched, stat_denied, stat_unlogged, stat_pushed;
 static time_t started;
 static bool verbose;
 static size_t bus_mtu;                 /* largest frame, header included */
@@ -222,15 +234,72 @@ static void node_deliver(node_t * node, const uint8_t * frame, size_t len) {
 		/* That reader is gone. Keep the frame for the next read(). */
 	}
 
+	/* The two top bits of a CSP header are the priority, in both header
+	 * versions. 0 is the most urgent. */
+	uint8_t prio = frame[0] >> 6;
+	int slot = -1;
+
 	if (node->count == QUEUE_LEN) {
+		/* Full. Find the least urgent frame, the newest of those. */
+		int worst = 0;
+		for (int i = 1; i < QUEUE_LEN; i++) {
+			if (node->frame_prio[i] > node->frame_prio[worst] ||
+				(node->frame_prio[i] == node->frame_prio[worst] &&
+				 (int32_t)(node->frame_seq[i] - node->frame_seq[worst]) > 0)) {
+				worst = i;
+			}
+		}
 		node->drop_full++;
-		return;
+		if (node->frame_prio[worst] <= prio) {
+			return; /* nothing less urgent to give up: the new frame is dropped */
+		}
+		node->pushed_out++;
+		stat_pushed++;
+		node->count--;
+		slot = worst;
+	} else {
+		for (int i = 0; i < QUEUE_LEN; i++) {
+			if (node->frame_len[i] == 0) {
+				slot = i;
+				break;
+			}
+		}
 	}
 
-	unsigned int slot = (node->head + node->count) % QUEUE_LEN;
 	memcpy(node->frame[slot], frame, len);
 	node->frame_len[slot] = (uint16_t)len;
+	node->frame_prio[slot] = prio;
+	node->frame_seq[slot] = node->seq++;
 	node->count++;
+
+	if (IOFUNC_NOTIFY_INPUT_CHECK(node->notify, 1, 0)) {
+		iofunc_notify_trigger(node->notify, 1, IOFUNC_NOTIFY_INPUT);
+	}
+}
+
+/* The queued frame to read next: most urgent, then oldest. -1 if none. */
+static int node_next(const node_t * node) {
+	int best = -1;
+	for (int i = 0; i < QUEUE_LEN; i++) {
+		if (node->frame_len[i] == 0) {
+			continue;
+		}
+		if (best < 0 || node->frame_prio[i] < node->frame_prio[best] ||
+			(node->frame_prio[i] == node->frame_prio[best] &&
+			 (int32_t)(node->frame_seq[i] - node->frame_seq[best]) < 0)) {
+			best = i;
+		}
+	}
+	return best;
+}
+
+/* Every frame that crosses the bus is copied to the readers of the tap. */
+static void tap_copy(const uint8_t * frame, size_t len) {
+	for (int i = 0; i < MAX_TAPS; i++) {
+		if (taps[i].used) {
+			node_deliver(&taps[i], frame, len);
+		}
+	}
 }
 
 /* Hands a frame to the local node it is addressed to, or to every local node
@@ -238,6 +307,8 @@ static void node_deliver(node_t * node, const uint8_t * frame, size_t len) {
 static bool bus_deliver(csp_packet_t * packet, const node_t * except) {
 
 	bool delivered = false;
+
+	tap_copy(packet->frame_begin, packet->frame_length);
 
 	if (csp_id_is_broadcast(packet->id.dst, &bus_iface)) {
 		for (int i = 0; i < MAX_NODES; i++) {
@@ -310,8 +381,14 @@ static size_t text_stats(char * out, size_t max) {
 	pthread_mutex_lock(&nodes_lock);
 	n += snprintf(out + n, max - n, "attached %u, detached %u, switched %u, no such node %u, free buffers %d\n",
 				  stat_attach, stat_detach, stat_switched, stat_noroute, csp_buffer_remaining());
-	n += snprintf(out + n, max - n, "service requests refused %u, log lines held back %u\n\n", stat_denied,
+	unsigned int tap_readers = 0;
+	for (int i = 0; i < MAX_TAPS; i++) {
+		tap_readers += taps[i].used;
+	}
+	n += snprintf(out + n, max - n, "service requests refused %u, log lines held back %u\n", stat_denied,
 				  stat_unlogged);
+	n += snprintf(out + n, max - n, "tap readers %u, frames pushed out by more urgent ones %u\n\n", tap_readers,
+				  stat_pushed);
 	pthread_mutex_unlock(&nodes_lock);
 	n += snprintf(out + n, max - n, "%-8s %-9s %-9s %-9s %-8s %-8s %-7s %-10s %s\n",
 				  "IFACE", "ADDR", "TX", "RX", "TXERR", "RXERR", "DROP", "TXBYTES", "RXBYTES");
@@ -330,9 +407,8 @@ static size_t text_stats(char * out, size_t max) {
 
 static struct cspd_ocb * ocb_calloc(resmgr_context_t * ctp, struct cspd_attr * attr) {
 
-	(void)ctp;
-
-	if (attr->kind != DEV_BUS && text_open >= TEXT_OPEN_MAX) {
+	bool is_text = attr->kind == DEV_NODES || attr->kind == DEV_STATS;
+	if (is_text && text_open >= TEXT_OPEN_MAX) {
 		errno = ENFILE;
 		return NULL;
 	}
@@ -341,9 +417,27 @@ static struct cspd_ocb * ocb_calloc(resmgr_context_t * ctp, struct cspd_attr * a
 	if (ocb == NULL) {
 		return NULL;
 	}
-	if (attr->kind != DEV_BUS) {
+	if (is_text) {
 		ocb->is_text = true;
 		text_open++;
+	}
+	if (attr->kind == DEV_TAP) {
+		pthread_mutex_lock(&nodes_lock);
+		for (int i = 0; i < MAX_TAPS && ocb->node == NULL; i++) {
+			if (!taps[i].used) {
+				memset(&taps[i], 0, sizeof(taps[i]));
+				IOFUNC_NOTIFY_INIT(taps[i].notify);
+				taps[i].used = true;
+				taps[i].pid = ctp->info.pid;
+				ocb->node = &taps[i];
+			}
+		}
+		pthread_mutex_unlock(&nodes_lock);
+		if (ocb->node == NULL) {
+			free(ocb);
+			errno = EBUSY;
+			return NULL;
+		}
 	}
 	return ocb;
 }
@@ -371,6 +465,8 @@ static int text_snapshot(struct cspd_ocb * ocb) {
 	return EOK;
 }
 
+static int node_read(resmgr_context_t * ctp, struct cspd_ocb * ocb, node_t * node, size_t want);
+
 static int io_read(resmgr_context_t * ctp, io_read_t * msg, struct cspd_ocb * ocb) {
 
 	int status = iofunc_read_verify(ctp, msg, &ocb->hdr, NULL);
@@ -382,6 +478,10 @@ static int io_read(resmgr_context_t * ctp, io_read_t * msg, struct cspd_ocb * oc
 	}
 
 	size_t want = _IO_READ_GET_NBYTES(msg);
+
+	if (ocb->hdr.attr->kind == DEV_TAP) {
+		return node_read(ctp, ocb, ocb->node, want);
+	}
 
 	if (ocb->hdr.attr->kind != DEV_BUS) {
 		if (ocb->text == NULL && (status = text_snapshot(ocb)) != EOK) {
@@ -408,6 +508,11 @@ static int io_read(resmgr_context_t * ctp, io_read_t * msg, struct cspd_ocb * oc
 		 * process that claimed it. */
 		return EPERM;
 	}
+	return node_read(ctp, ocb, node, want);
+}
+
+static int node_read(resmgr_context_t * ctp, struct cspd_ocb * ocb, node_t * node, size_t want) {
+
 	if (want == 0) {
 		_IO_SET_READ_NBYTES(ctp, 0);
 		return _RESMGR_NPARTS(0);
@@ -419,9 +524,10 @@ static int io_read(resmgr_context_t * ctp, io_read_t * msg, struct cspd_ocb * oc
 
 	pthread_mutex_lock(&nodes_lock);
 	if (node->count > 0) {
-		size_t n = node->frame_len[node->head];
-		MsgReply(ctp->rcvid, (long)n, node->frame[node->head], n);
-		node->head = (node->head + 1) % QUEUE_LEN;
+		int slot = node_next(node);
+		size_t n = node->frame_len[slot];
+		MsgReply(ctp->rcvid, (long)n, node->frame[slot], n);
+		node->frame_len[slot] = 0;
 		node->count--;
 		node->to_node++;
 	} else if (ocb->hdr.ioflag & O_NONBLOCK) {
@@ -516,6 +622,13 @@ static int io_write(resmgr_context_t * ctp, io_write_t * msg, struct cspd_ocb * 
 		if (!local && dst != bus_iface.addr) {
 			return EHOSTUNREACH;
 		}
+	}
+
+	if (!on_bus) {
+		csp_id_prepend(&scratch);
+		pthread_mutex_lock(&nodes_lock);
+		tap_copy(scratch.frame_begin, scratch.frame_length);
+		pthread_mutex_unlock(&nodes_lock);
 	}
 
 	if (!local || is_broadcast) {
@@ -631,6 +744,7 @@ static int io_devctl(resmgr_context_t * ctp, io_devctl_t * msg, struct cspd_ocb 
 					if (!nodes[i].used) {
 						node = &nodes[i];
 						memset(node, 0, sizeof(*node));
+						IOFUNC_NOTIFY_INIT(node->notify);
 						node->used = true;
 						node->addr = req.addr;
 						node->pid = ctp->info.pid;
@@ -687,6 +801,20 @@ static int io_unblock(resmgr_context_t * ctp, io_pulse_t * msg, struct cspd_ocb 
 	return _RESMGR_NOREPLY;
 }
 
+/* poll() and select(): readable when a frame is waiting, always writable. */
+static int io_notify(resmgr_context_t * ctp, io_notify_t * msg, struct cspd_ocb * ocb) {
+
+	node_t * node = ocb->node;
+	if (node == NULL || ocb->is_text) {
+		return ENOTCONN;
+	}
+	pthread_mutex_lock(&nodes_lock);
+	int trigger = _NOTIFY_COND_OUTPUT | (node->count > 0 ? _NOTIFY_COND_INPUT : 0);
+	int status = iofunc_notify(ctp, msg, node->notify, trigger, NULL, NULL);
+	pthread_mutex_unlock(&nodes_lock);
+	return status;
+}
+
 /* One descriptor closed, perhaps not the last one that shares this open (a
  * dup). A read() that was waiting through it will never be answered by the
  * kernel on our behalf, so release it here. */
@@ -700,6 +828,7 @@ static int io_close_dup(resmgr_context_t * ctp, io_close_t * msg, struct cspd_oc
 			node->reader = 0;
 			MsgError(rcvid, EBADF);
 		}
+		iofunc_notify_remove(ctp, node->notify);
 		pthread_mutex_unlock(&nodes_lock);
 	}
 	return iofunc_close_dup_default(ctp, msg, &ocb->hdr);
@@ -710,8 +839,21 @@ static int io_close_dup(resmgr_context_t * ctp, io_close_t * msg, struct cspd_oc
 static int io_close_ocb(resmgr_context_t * ctp, void * reserved, struct cspd_ocb * ocb) {
 
 	node_t * node = ocb->node;
-	if (node != NULL) {
+	if (node != NULL && ocb->hdr.attr->kind == DEV_TAP) {
 		pthread_mutex_lock(&nodes_lock);
+		if (node->reader != 0) {
+			MsgError(node->reader, EBADF);
+			node->reader = 0;
+		}
+		iofunc_notify_trigger_strict(ctp, node->notify, INT_MAX, IOFUNC_NOTIFY_INPUT);
+		iofunc_notify_remove(ctp, node->notify);
+		node->used = false;
+		pthread_mutex_unlock(&nodes_lock);
+		ocb->node = NULL;
+	} else if (node != NULL) {
+		pthread_mutex_lock(&nodes_lock);
+		iofunc_notify_trigger_strict(ctp, node->notify, INT_MAX, IOFUNC_NOTIFY_INPUT);
+		iofunc_notify_remove(ctp, node->notify);
 		uint16_t addr = node->addr;
 		pid_t pid = node->pid;
 		char name[CSP_QNXBUS_NAME_MAX];
@@ -840,6 +982,7 @@ static void usage(void) {
 			"  -d dir       where to appear in the path space (default /dev/csp)\n"
 			"  -U uid:gid   after start, give up root and run as this user and group\n"
 			"  -M mode      permissions of the bus device, octal (default 660)\n"
+			"  -T mode      permissions of the tap device, octal (default 440)\n"
 			"  -V version   CSP header version, 1 or 2 (default 2)\n"
 			"  -o addr:uid  only this user may claim this address (repeatable)\n"
 			"  -P count     addresses one process may hold (default 1)\n"
@@ -856,7 +999,7 @@ int main(int argc, char * argv[]) {
 	unsigned int uid = 0, gid = 0;
 	unsigned int udp_lport = 1501, udp_rport = 1500; /* the ports upstream's examples use */
 	bool drop = false, bus_mask_set = false, gnd_mask_set = false;
-	mode_t bus_mode = 0660;
+	mode_t bus_mode = 0660, tap_mode = 0440;
 	int opt;
 
 	csp_conf.version = 2;
@@ -864,7 +1007,7 @@ int main(int argc, char * argv[]) {
 	csp_conf.model = "QNX CSP router";
 	csp_conf.revision = "0.2";
 
-	while ((opt = getopt(argc, argv, "a:m:u:l:r:g:n:d:U:M:V:o:P:R:p:vh")) != -1) {
+	while ((opt = getopt(argc, argv, "a:m:u:l:r:g:n:d:U:M:T:V:o:P:R:p:vh")) != -1) {
 		switch (opt) {
 			case 'a': bus_addr = number(optarg, 16383, 0, "bus address"); break;
 			case 'm': bus_mask = number(optarg, 14, 0, "bus network bits"); bus_mask_set = true; break;
@@ -882,6 +1025,7 @@ int main(int argc, char * argv[]) {
 				drop = true;
 				break;
 			case 'M': bus_mode = (mode_t)number(optarg, 0777, 8, "mode"); break;
+			case 'T': tap_mode = (mode_t)number(optarg, 0777, 8, "mode"); break;
 			case 'V': csp_conf.version = (uint8_t)number(optarg, 2, 0, "CSP version"); break;
 			case 'o': {
 				unsigned int addr, owner;
@@ -978,18 +1122,19 @@ int main(int argc, char * argv[]) {
 	io_funcs.devctl = io_devctl;
 	io_funcs.unblock = io_unblock;
 	io_funcs.close_dup = io_close_dup;
+	io_funcs.notify = io_notify;
 	io_funcs.close_ocb = io_close_ocb;
 
 	static iofunc_funcs_t ocb_funcs = {.nfuncs = _IOFUNC_NFUNCS, .ocb_calloc = ocb_calloc, .ocb_free = ocb_free};
 	static iofunc_mount_t mount = {.funcs = &ocb_funcs};
 
-	static struct cspd_attr attrs[3];
-	static const char * const names[3] = {"bus", "nodes", "stats"};
-	const mode_t modes[3] = {S_IFCHR | bus_mode, S_IFREG | 0444, S_IFREG | 0444};
+	static struct cspd_attr attrs[DEV_COUNT];
+	static const char * const names[DEV_COUNT] = {"bus", "nodes", "stats", "tap"};
+	const mode_t modes[DEV_COUNT] = {S_IFCHR | bus_mode, S_IFREG | 0444, S_IFREG | 0444, S_IFCHR | tap_mode};
 
 	resmgr_attr_t resmgr_attr = {.nparts_max = 1, .msg_max_size = 2048};
 
-	for (int i = 0; i < 3; i++) {
+	for (int i = 0; i < DEV_COUNT; i++) {
 		char path[PATH_MAX];
 		snprintf(path, sizeof(path), "%s/%s", dir, names[i]);
 

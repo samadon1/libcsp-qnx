@@ -26,6 +26,7 @@ typedef struct {
 	char * path;
 	char ifname[CSP_IFLIST_NAME_MAX + 1];
 	pthread_t rx_thread;
+	volatile int route_inline;
 
 	/* The descriptor is replaced when cspd restarts. Senders hold the lock
 	 * for reading around write(), so a frame can never go to a descriptor
@@ -144,6 +145,11 @@ static void * qnxbus_rx(void * param) {
 				continue;
 			}
 			csp_qfifo_write(packet, &bus->iface, NULL);
+			if (bus->route_inline) {
+				/* Route it here and now, on this thread, at the priority
+				 * this thread has. No hand-over to a router thread. */
+				csp_route_work();
+			}
 			continue;
 		}
 
@@ -252,6 +258,15 @@ int csp_qnxbus_open_and_add_interface(const char * path, uint16_t addr, const ch
 	if (iface != NULL) {
 		*iface = &bus->iface;
 	}
+	return CSP_ERR_NONE;
+}
+
+int csp_qnxbus_route_inline(csp_iface_t * iface, int enable) {
+
+	if (iface == NULL || iface->nexthop != qnxbus_tx) {
+		return CSP_ERR_INVAL;
+	}
+	((qnxbus_t *)iface->driver_data)->route_inline = enable;
 	return CSP_ERR_NONE;
 }
 

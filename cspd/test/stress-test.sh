@@ -109,6 +109,25 @@ if echo "$out" | grep -q ANSWERED; then bad "memory read, memory write and route
 expect "cspd is still there after them and after reboot and shutdown requests" "20 of 20" echo "$out"
 expect "the refusals are counted" "service requests refused [1-9]" cat /dev/csp/stats
 
+echo "== urgent frames go first"
+./busstress order 19 2 > order.out & p=$!
+sleep 0.5
+./busstress prio 17 19
+wait $p; sed 's/^/      /' order.out
+expect "a critical frame sent after 40 low priority ones is read first" "read order: 255(critical) 0 1 2 " cat order.out
+expect "it pushed out a low priority frame, not the other way round" "pushed out by more urgent ones [1-9]" cat /dev/csp/stats
+
+echo "== poll() and the tap"
+./busstress poll 19 3 > poll.out & p=$!
+./csptap -c 5 > tap.out 2>&1 & t=$!
+sleep 0.7
+./busstress flood 17 19 2000 > /dev/null
+wait $p; sed 's/^/      /' poll.out
+expect "a node waiting in poll() is woken and reads its frames" "poll: node 19, [1-9][0-9]* frames read" cat poll.out
+wait $t; sed 's/^/      /' tap.out
+expect "csptap shows the traffic without being a node" "17:.* >    19:20" cat tap.out
+refuse "and the tap does not appear as a node" "tap" cat /dev/csp/nodes
+
 echo "== leaving the bus without exiting"
 ./cspnode -a 24 -n leaver -p 21 -c 5 -q -x 2 > leaver.out 2>&1 & p=$!
 sleep 1

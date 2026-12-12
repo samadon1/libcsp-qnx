@@ -35,6 +35,8 @@ add_executable(busprobe tools/busprobe.c)
 target_include_directories(busprobe PRIVATE include)
 target_link_libraries(busprobe PRIVATE csp)
 
+add_executable(csptap tools/csptap.c)
+
 add_executable(busstress tools/busstress.c)
 target_include_directories(busstress PRIVATE include)
 target_link_libraries(busstress PRIVATE csp)

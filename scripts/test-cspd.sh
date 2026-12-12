@@ -19,7 +19,7 @@ TARGET_IP=$(ssh -G "$T" | awk '$1 == "hostname" { print $2 }')
 mkdir -p "$OUT"
 
 ssh "$T" 'mkdir -p csp-bus'
-scp -q "$B/cspd" "$B/cspnode" "$B/busprobe" "$B/busstress" "$ROOT/cspd/test/target-test.sh" \
+scp -q "$B/cspd" "$B/cspnode" "$B/busprobe" "$B/busstress" "$B/csptap" "$ROOT/cspd/test/target-test.sh" \
 	"$ROOT/cspd/test/stress-test.sh" "$T":csp-bus/
 
 HOST_IP=$(ssh "$T" 'echo $SSH_CLIENT' | cut -d' ' -f1)

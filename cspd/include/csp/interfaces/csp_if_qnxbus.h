@@ -65,6 +65,22 @@ typedef struct {
 int csp_qnxbus_open_and_add_interface(const char * path, uint16_t addr, const char * node_name, csp_iface_t ** iface);
 
 /**
+ * Route received frames on the interface's own receive thread.
+ *
+ * libcsp normally hands every received frame to a separate router thread,
+ * which the application runs in a loop around csp_route_work(). That costs a
+ * thread switch per frame. A node whose only interface is this one does not
+ * need it: with this enabled, do not start a router thread at all.
+ *
+ * Do not enable it together with a router thread or other interfaces, and
+ * note that frames a node sends to its own address then wait for the next
+ * frame from the bus.
+ *
+ * @return #CSP_ERR_NONE, or #CSP_ERR_INVAL for another kind of interface
+ */
+int csp_qnxbus_route_inline(csp_iface_t * iface, int enable);
+
+/**
  * Whether the interface is joined to cspd right now.
  *
  * @return 1 if joined, 0 while cspd is away or for another kind of interface

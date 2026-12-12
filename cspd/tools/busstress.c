@@ -12,6 +12,9 @@
  *   busstress fuzz <addr> <count> <seed> random frames, sizes and devctls
  *   busstress inherit <addr>             fork, let the child use the address
  *   busstress shortread <addr>           read with a buffer too small for a frame
+ *   busstress poll <addr> <seconds>      wait in poll(), read when it says so
+ *   busstress prio <addr> <dst>          fill dst's queue with low priority
+ *                                        frames, then send one critical one
  */
 
 #include <csp/interfaces/csp_if_qnxbus.h>
@@ -22,6 +25,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include <poll.h>
 #include <unistd.h>
 #include <sys/wait.h>
 
@@ -29,8 +33,10 @@
 
 /* CSP version 2 header: 2 bits priority, 14 destination, 14 source,
  * 6 destination port, 6 source port, 6 flags. Big endian, 6 bytes. */
+static unsigned header_prio = 2;
+
 static void header_v2(uint8_t * out, unsigned dst, unsigned src, unsigned dport) {
-	uint64_t id = ((uint64_t)2 << 46) | ((uint64_t)(dst & 0x3fff) << 32) | ((uint64_t)(src & 0x3fff) << 18) |
+	uint64_t id = ((uint64_t)header_prio << 46) | ((uint64_t)(dst & 0x3fff) << 32) | ((uint64_t)(src & 0x3fff) << 18) |
 				  ((uint64_t)(dport & 0x3f) << 12) | ((uint64_t)20 << 6);
 	for (int i = 0; i < HEADER; i++) {
 		out[i] = (uint8_t)(id >> (8 * (HEADER - 1 - i)));
@@ -250,6 +256,78 @@ static int cmd_shortread(unsigned addr) {
 	return 0;
 }
 
+static int cmd_poll(unsigned addr, int seconds) {
+	uint8_t frame[512];
+	int fd = join(addr, "poller", O_NONBLOCK);
+	if (fd < 0) {
+		printf("poll: cannot join as %u: %s\n", addr, strerror(-fd));
+		return 1;
+	}
+	long got = 0, timeouts = 0, wakeups = 0;
+	double end = now();
+	end += seconds;
+	while (now() < end) {
+		struct pollfd p = {.fd = fd, .events = POLLIN};
+		int r = poll(&p, 1, 200);
+		if (r == 0) {
+			timeouts++;
+			continue;
+		}
+		if (r < 0) {
+			printf("poll: %s\n", strerror(errno));
+			return 1;
+		}
+		wakeups++;
+		while (read(fd, frame, sizeof(frame)) > 0) {
+			got++;
+		}
+	}
+	printf("poll: node %u, %ld frames read after %ld wakeups, %ld quiet timeouts\n", addr, got, wakeups, timeouts);
+	close(fd);
+	return 0;
+}
+
+/* Sends 40 low priority frames at a node that is not reading, numbered in
+ * the payload, then one critical frame numbered 255. */
+static int cmd_prio(unsigned addr, unsigned dst) {
+	uint8_t frame[HEADER + 4] = {0};
+	int fd = join(addr, "prio", 0);
+	if (fd < 0) {
+		printf("prio: cannot join as %u: %s\n", addr, strerror(-fd));
+		return 1;
+	}
+	header_prio = 3;
+	for (unsigned i = 0; i < 40; i++) {
+		header_v2(frame, dst, addr, 20);
+		frame[HEADER] = (uint8_t)i;
+		(void)!write(fd, frame, sizeof(frame));
+	}
+	header_prio = 0;
+	header_v2(frame, dst, addr, 20);
+	frame[HEADER] = 255;
+	(void)!write(fd, frame, sizeof(frame));
+	close(fd);
+	return 0;
+}
+
+/* Joins, waits without reading, then reads everything and prints the order. */
+static int cmd_order(unsigned addr, int seconds) {
+	uint8_t frame[512];
+	int fd = join(addr, "order", O_NONBLOCK);
+	if (fd < 0) {
+		printf("order: cannot join as %u: %s\n", addr, strerror(-fd));
+		return 1;
+	}
+	sleep((unsigned)seconds);
+	printf("read order:");
+	while (read(fd, frame, sizeof(frame)) > HEADER) {
+		printf(" %u%s", frame[HEADER], (frame[0] >> 6) == 0 ? "(critical)" : "");
+	}
+	printf("\n");
+	close(fd);
+	return 0;
+}
+
 int main(int argc, char * argv[]) {
 
 	if (argc >= 3 && strcmp(argv[1], "fill") == 0) {
@@ -270,6 +348,15 @@ int main(int argc, char * argv[]) {
 
 	if (argc >= 3 && strcmp(argv[1], "inherit") == 0) {
 		return cmd_inherit((unsigned)atoi(argv[2]));
+	}
+	if (argc >= 4 && strcmp(argv[1], "poll") == 0) {
+		return cmd_poll((unsigned)atoi(argv[2]), atoi(argv[3]));
+	}
+	if (argc >= 4 && strcmp(argv[1], "prio") == 0) {
+		return cmd_prio((unsigned)atoi(argv[2]), (unsigned)atoi(argv[3]));
+	}
+	if (argc >= 4 && strcmp(argv[1], "order") == 0) {
+		return cmd_order((unsigned)atoi(argv[2]), atoi(argv[3]));
 	}
 	if (argc >= 3 && strcmp(argv[1], "shortread") == 0) {
 		return cmd_shortread((unsigned)atoi(argv[2]));

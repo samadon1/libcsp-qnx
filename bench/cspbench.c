@@ -16,6 +16,7 @@
  *
  *   -P prio     QNX thread priority for every thread of this process
  *   -c 0..3     CSP packet priority (0 critical, 1 high, 2 normal, 3 low)
+ *   -I          bus only: route on the receive thread, no router thread
  */
 
 #include <csp/csp.h>
@@ -36,8 +37,9 @@
 #include <time.h>
 #include <unistd.h>
 
-#define PORT_ECHO  20
-#define PORT_REPLY 21
+/* libcsp only lets ports up to 16 be bound by default. */
+#define PORT_ECHO  10
+#define PORT_REPLY 11
 
 static uint64_t now_ns(void) {
 	struct timespec t;
@@ -76,7 +78,9 @@ static int run_hog(int seconds) {
 
 static int run_echo(void) {
 	static csp_socket_t sock = {.opts = CSP_SO_CONN_LESS};
-	csp_bind(&sock, PORT_ECHO);
+	if (csp_bind(&sock, PORT_ECHO) != CSP_ERR_NONE) {
+		return 1;
+	}
 	printf("echo ready\n");
 	fflush(stdout);
 	while (1) {
@@ -114,7 +118,9 @@ static int run_ping(unsigned dst, long count, long warmup, int size, int gap_us,
 					const char * label) {
 
 	static csp_socket_t sock = {.opts = CSP_SO_CONN_LESS};
-	csp_bind(&sock, PORT_REPLY);
+	if (csp_bind(&sock, PORT_REPLY) != CSP_ERR_NONE) {
+		return 1;
+	}
 
 	uint32_t * sample = malloc((size_t)count * sizeof(*sample));
 	if (sample == NULL) {
@@ -200,10 +206,10 @@ int main(int argc, char * argv[]) {
 	const char * transport = "bus";
 	const char * csv = NULL;
 	const char * label = NULL;
-	int addr = -1, dst = -1, size = 32, gap_us = 0, seconds = 5, thread_prio = 0, csp_prio = CSP_PRIO_NORM, opt;
+	int addr = -1, dst = -1, size = 32, gap_us = 0, seconds = 5, thread_prio = 0, csp_prio = CSP_PRIO_NORM, route_inline = 0, opt;
 	long count = 10000, warmup = 500;
 
-	while ((opt = getopt(argc, argv, "t:a:d:n:s:w:i:o:T:P:c:l:h")) != -1) {
+	while ((opt = getopt(argc, argv, "t:a:d:n:s:w:i:o:T:P:c:l:Ih")) != -1) {
 		switch (opt) {
 			case 't': transport = optarg; break;
 			case 'a': addr = atoi(optarg); break;
@@ -217,6 +223,7 @@ int main(int argc, char * argv[]) {
 			case 'P': thread_prio = atoi(optarg); break;
 			case 'c': csp_prio = atoi(optarg); break;
 			case 'l': label = optarg; break;
+			case 'I': route_inline = 1; break;
 			default:
 				fprintf(stderr, "see the comment at the top of bench/cspbench.c\n");
 				return 2;
@@ -271,7 +278,15 @@ int main(int argc, char * argv[]) {
 	iface->is_default = 1;
 
 	pthread_t tid;
-	pthread_create(&tid, NULL, task_router, NULL); /* inherits this thread's priority */
+#ifdef __QNX__
+	if (route_inline && csp_qnxbus_route_inline(iface, 1) != CSP_ERR_NONE) {
+		fprintf(stderr, "cspbench: -I needs -t bus\n");
+		return 2;
+	}
+#endif
+	if (!route_inline) {
+		pthread_create(&tid, NULL, task_router, NULL); /* inherits this thread's priority */
+	}
 	usleep(300000);                                 /* let a ZeroMQ subscription settle */
 
 	if (strcmp(mode, "echo") == 0) {
