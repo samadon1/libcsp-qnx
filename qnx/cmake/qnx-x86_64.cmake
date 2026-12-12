@@ -15,3 +15,8 @@ set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)
 set(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY ONLY)
 set(CMAKE_FIND_ROOT_PATH_MODE_INCLUDE ONLY)
 set(CMAKE_FIND_ROOT_PATH_MODE_PACKAGE ONLY)
+
+# Only look for dependencies inside the QNX SDK. Without this, pkg-config
+# finds the build host's Linux libraries and their headers leak into the build.
+set(ENV{PKG_CONFIG_LIBDIR} "$ENV{QNX_TARGET}/x86_64/usr/lib/pkgconfig")
+set(ENV{PKG_CONFIG_SYSROOT_DIR} "$ENV{QNX_TARGET}")

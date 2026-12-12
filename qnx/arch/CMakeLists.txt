@@ -9,5 +9,8 @@ target_sources(csp PRIVATE
   csp_system.c
   )
 
+# Supplies <endian.h>, which QNX does not ship.
+target_include_directories(csp PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+
 find_package(Threads REQUIRED)
 target_link_libraries(csp PRIVATE Threads::Threads)

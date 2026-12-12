@@ -1,0 +1,5 @@
+QNX qnxqemu 8.0.0 2026/06/05-16:26:03EDT x86pc x86_64
+
+$ ./csp_arch
+csp_clock_get_time(..) -> sec:nsec = 1797079784:230077721
+exit status: 0
