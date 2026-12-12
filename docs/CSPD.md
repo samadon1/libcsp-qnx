@@ -86,7 +86,7 @@ A CSP header carries a two bit priority. Stock libcsp writes it and reads it bac
 `csptap` prints the frames:
 
 ```
-  0.714080     17:20 >    19:20  norm  flags 00   32 bytes
+  0.438386     17:20 >    19:9   norm  flags 00   32 bytes
 ```
 
 ## Leaving
@@ -119,6 +119,7 @@ libcsp is designed for a bus where every node is trusted, which is a reasonable 
 | flood a node | frames queue or drop first come first served | drops are per node, urgent frames go first, optional rate limit |
 | mark its own flood critical to jump every queue | priority is not looked at | `-C` gives an address a ceiling; more urgent frames are carried at the ceiling |
 | send to a node or port it has no business with | accepted | `EACCES` with a `-D` rule |
+| drop frames into another node's open request | accepted: a reply is matched by port, not by sender | `EACCES` with `-S`: a reply port takes only answers the node asked for |
 | flood the log | n/a | ten refusals a second are logged, the rest counted |
 | send malformed or oversized frames | parsed from a byte stream | the kernel gives the true length, `EINVAL` or `EMSGSIZE` |
 | listen to everyone's traffic | any subscriber can | a file permission, or a policy rule |
@@ -129,7 +130,20 @@ The "stock" column is not a guess for the management requests. `bench/run-trustc
 
 `cspd` protects itself from these requests always. It protects the nodes behind it only where a `-D` rule says so, because a node may have a real use for them.
 
-`cspd/test/stress-test.sh` does all of this to a running `cspd`, with 100,000 random writes, reads and devctls on top, and checks that the other nodes get every ping answered throughout and that `cspd`'s memory use has not changed.
+### Answers nobody asked for (`-S`)
+
+The soak test found this one. An honest node pinging another lost about one ping in eight while a third node flooded the bus, although `cspd` had delivered everything. The cause is in how libcsp finds the connection for an incoming frame: for a connection the node opened itself, only the destination port has to match (`csp_conn_find_existing()` says so in its comment). A node's requests go out from ports 17 and up, so any frame sent to one of those ports is taken as part of whatever request is using it, whoever sent it. In the test, a node that sends nothing but small frames to another node's ports 17 to 24 leaves that node able to complete 10 to 13 pings of 200. I did not trace what happens inside libcsp after the frames are accepted, only that `csp_connect()` then fails at once.
+
+A node cannot fix this for itself, because by the time libcsp sees the frame the question of who really sent it is gone. The router can. With `-S 16`, `cspd` treats ports above 16 as reply ports (16 is libcsp's default for the highest port a node can bind). When a node sends from one of its reply ports, `cspd` notes whom it asked and on which ports. A frame to a reply port is delivered only if it comes from the node that was asked, from the port that was asked, and goes to the port the request came from. Everything else is refused with `EACCES`, counted, and logged with both names. The same test with `-S 16`: 200 pings of 200, and not one injected frame accepted.
+
+It is off unless asked for, because it has to know where the nodes' reply ports start, and it has limits:
+
+- `cspd` remembers the last 16 requests of each node. A node with more than 16 conversations open at once to different peers would lose answers to the oldest.
+- A remembered request does not expire, so a node that was asked once can keep sending to that port until 16 newer requests have replaced the entry.
+- A request sent by broadcast may be answered by anyone.
+- It needs the source address to be true, which `cspd` enforces for local nodes. For frames from an outside link it is only as good as that link.
+
+`cspd/test/stress-test.sh` does all of this to a running `cspd`, with 100,000 random writes, reads and devctls on top, and checks that the other nodes get every ping answered throughout and that `cspd`'s memory use has not changed. `cspd/test/soak-test.sh` keeps the abuse up for as long as it is told to (ten minutes for the log in `results/`), with every defence switched on, and checks the same things at the end.
 
 ## Privilege
 

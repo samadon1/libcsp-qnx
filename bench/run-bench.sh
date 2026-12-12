@@ -152,7 +152,7 @@ PIN="-C 0"
 echo "== 3. one CPU, three nodes at priority 9 flooding a fourth, both measured nodes at priority 30"
 for t in bus zmq; do
 	transport_up $t
-	on $PIN ./cspbench -t $t -a 22 -P 10 echo > /dev/null 2>&1 &
+	on $PIN ./cspbench -t $t -a 22 -P 10 echo > echo.out 2>&1 &
 	for a in 19 20 21; do on $PIN ./cspbench -t $t -a $a -P 9 -d 22 -s 200 -T 300 flood > /dev/null 2> flood.$a.out & done
 	sleep 0.5
 	on $PIN ./cspbench -t $t -a 18 -P 30 echo > /dev/null 2>&1 &
@@ -176,30 +176,32 @@ done
 echo
 fi
 
-if want 5 || want 5b; then
+# flooded_node <list of transports> <extra flood options>
+flooded_node() {
+	local list=$1 rate=$2 t c label
+	for t in $list; do
+		for c in 3 0; do
+			transport_up $t
+			./cspbench -t $t -a 18 echo > echo.out 2>&1 &
+			sleep 0.6
+			for a in 19 20 21; do ./cspbench -t $t -a $a -c 3 -d 18 -s 200 -T 300 $rate flood > /dev/null 2> flood.$a.out & done
+			sleep 1
+			if [ $c = 0 ]; then label="$t${rate:+ paced}, pings critical"; else label="$t${rate:+ paced}, pings low like the flood"; fi
+			./cspbench -t $t -a 17 -c $c -d 18 -n "$FEW" -w 50 -s 64 -l "$label" -o "$CSV" ping
+			quiet; floods
+		done
+	done
+}
 PIN=""
 FEW=$((N / 25))
-RATE=""
-LIST="bus zmq"
+if want 5; then
+	echo "== 5. the echo node itself flooded with low priority frames by three nodes"
+	echo "      (a lost round trip costs the 200 ms timeout, so fewer samples: $FEW)"
+	flooded_node "bus zmq" ""
+	echo
+fi
 if want 5b; then
 	# The hub again, with the flood held to what cspd let through in part 5.
-	RATE="-r ${FLOOD_RATE:-25000}"
-	LIST="zmq"
 	echo "== 5b. the same through the hub, each flooding node held to ${FLOOD_RATE:-25000} frames a second"
-else
-	echo "== 5. the echo node itself flooded with low priority frames by three nodes"
-fi
-echo "      (a lost round trip costs the 200 ms timeout, so fewer samples: $FEW)"
-for t in $LIST; do
-	for c in 3 0; do
-		transport_up $t
-		./cspbench -t $t -a 18 echo > echo.out 2>&1 &
-		sleep 0.6
-		for a in 19 20 21; do ./cspbench -t $t -a $a -c 3 -d 18 -s 200 -T 300 $RATE flood > /dev/null 2> flood.$a.out & done
-		sleep 1
-		if [ $c = 0 ]; then label="$t${RATE:+ paced}, pings critical"; else label="$t${RATE:+ paced}, pings low like the flood"; fi
-		./cspbench -t $t -a 17 -c $c -d 18 -n "$FEW" -w 50 -s 64 -l "$label" -o "$CSV" ping
-		quiet; floods
-	done
-done
+	flooded_node "zmq" "-r ${FLOOD_RATE:-25000}"
 fi

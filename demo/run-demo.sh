@@ -71,7 +71,7 @@ sat "grep refused cspd.log"
 step "7. A hostile process asks the router to read its memory, write it, change its routes and reboot, while the tap watches"
 echo "qnx\$ ./csptap -c 8 &"
 echo "qnx\$ ./cspnode -a 23 -n attacker -p 16 -c 3 -k -q"
-quiet "(./csptap -c 8 > tap.out 2>&1 &); sleep 0.3; ./cspnode -a 23 -n attacker -p 16 -c 3 -k -q; sleep 0.5; cat tap.out"
+quiet "(./csptap -c 8 > tap.out 2>&1 &); for i in 1 2 3 4 5 6 7 8 9 10; do grep -q 'tap readers 1,' /dev/csp/stats && break; sleep 0.2; done; ./cspnode -a 23 -n attacker -p 16 -c 3 -k -q; sleep 0.5; cat tap.out"
 sat "grep 'service requests refused' /dev/csp/stats"
 
 step "8. The router itself is restarted under the running subsystems"

@@ -13,8 +13,10 @@
  *   busstress inherit <addr>             fork, let the child use the address
  *   busstress shortread <addr>           read with a buffer too small for a frame
  *   busstress poll <addr> <seconds>      wait in poll(), read when it says so
- *   busstress prio <addr> <dst>          fill dst's queue with low priority
- *                                        frames, then send one critical one
+ *   busstress inject <addr> <dst> <count> send frames to dst's reply ports 17 to 24,
+ *                                        as if answering requests it never made
+ *   busstress prio <addr> <dst> [n]      send n (default 40) low priority frames
+ *                                        to dst, then one critical one
  */
 
 #include <csp/interfaces/csp_if_qnxbus.h>
@@ -34,10 +36,16 @@
 /* CSP version 2 header: 2 bits priority, 14 destination, 14 source,
  * 6 destination port, 6 source port, 6 flags. Big endian, 6 bytes. */
 static unsigned header_prio = 2;
+static unsigned header_sport = 20;
+
+/* Where the frames go: a port nothing listens on, in the range a node can
+ * bind. Not a reply port: libcsp gives a frame for a reply port to whatever
+ * connection of the receiver is using it. "inject" does that on purpose. */
+#define DPORT 9
 
 static void header_v2(uint8_t * out, unsigned dst, unsigned src, unsigned dport) {
 	uint64_t id = ((uint64_t)header_prio << 46) | ((uint64_t)(dst & 0x3fff) << 32) | ((uint64_t)(src & 0x3fff) << 18) |
-				  ((uint64_t)(dport & 0x3f) << 12) | ((uint64_t)20 << 6);
+				  ((uint64_t)(dport & 0x3f) << 12) | ((uint64_t)(header_sport & 0x3f) << 6);
 	for (int i = 0; i < HEADER; i++) {
 		out[i] = (uint8_t)(id >> (8 * (HEADER - 1 - i)));
 	}
@@ -84,7 +92,7 @@ static int cmd_fill(int seconds) {
 static int cmd_churn(unsigned addr, int count) {
 	uint8_t frame[HEADER + 8] = {0};
 	int ok = 0;
-	header_v2(frame, 16, addr, 20);
+	header_v2(frame, 16, addr, DPORT);
 	for (int i = 0; i < count; i++) {
 		int fd = join(addr, "churn", 0);
 		if (fd < 0) {
@@ -109,7 +117,7 @@ static int cmd_flood(unsigned addr, unsigned dst, int count, int payload) {
 		printf("flood: cannot join as %u: %s\n", addr, strerror(-fd));
 		return 1;
 	}
-	header_v2(frame, dst, addr, 20);
+	header_v2(frame, dst, addr, DPORT);
 	memset(frame + HEADER, 0xa5, (size_t)payload);
 
 	int sent = 0, refused = 0, last = 0;
@@ -226,7 +234,7 @@ static int cmd_inherit(unsigned addr) {
 		printf("inherit: cannot join as %u: %s\n", addr, strerror(-fd));
 		return 1;
 	}
-	header_v2(frame, 16, addr, 20);
+	header_v2(frame, 16, addr, DPORT);
 	printf("parent writes as %u: %s\n", addr, write(fd, frame, sizeof(frame)) > 0 ? "accepted" : strerror(errno));
 	fflush(stdout);
 	pid_t child = fork();
@@ -289,7 +297,31 @@ static int cmd_poll(unsigned addr, int seconds) {
 
 /* Sends 40 low priority frames at a node that is not reading, numbered in
  * the payload, then one critical frame numbered 255. */
-static int cmd_prio(unsigned addr, unsigned dst) {
+static int cmd_inject(unsigned addr, unsigned dst, int count) {
+	uint8_t frame[HEADER + 4] = {0};
+	int sent = 0, refused = 0, last = 0;
+	int fd = join(addr, "inject", 0);
+	if (fd < 0) {
+		printf("inject: cannot join as %u: %s\n", addr, strerror(-fd));
+		return 1;
+	}
+	header_sport = 1; /* looks like an answer from the ping service */
+	for (int i = 0; i < count; i++) {
+		header_v2(frame, dst, addr, 17 + (unsigned)(i % 8));
+		if (write(fd, frame, sizeof(frame)) == (ssize_t)sizeof(frame)) {
+			sent++;
+		} else {
+			refused++;
+			last = errno;
+		}
+	}
+	printf("inject: %u -> %u, %d accepted, %d refused%s%s\n", addr, dst, sent, refused, refused ? ", last error: " : "",
+		   refused ? strerror(last) : "");
+	close(fd);
+	return 0;
+}
+
+static int cmd_prio(unsigned addr, unsigned dst, unsigned low_frames) {
 	uint8_t frame[HEADER + 4] = {0};
 	int fd = join(addr, "prio", 0);
 	if (fd < 0) {
@@ -297,13 +329,13 @@ static int cmd_prio(unsigned addr, unsigned dst) {
 		return 1;
 	}
 	header_prio = 3;
-	for (unsigned i = 0; i < 40; i++) {
-		header_v2(frame, dst, addr, 20);
+	for (unsigned i = 0; i < low_frames; i++) {
+		header_v2(frame, dst, addr, DPORT);
 		frame[HEADER] = (uint8_t)i;
 		(void)!write(fd, frame, sizeof(frame));
 	}
 	header_prio = 0;
-	header_v2(frame, dst, addr, 20);
+	header_v2(frame, dst, addr, DPORT);
 	frame[HEADER] = 255;
 	(void)!write(fd, frame, sizeof(frame));
 	close(fd);
@@ -352,8 +384,11 @@ int main(int argc, char * argv[]) {
 	if (argc >= 4 && strcmp(argv[1], "poll") == 0) {
 		return cmd_poll((unsigned)atoi(argv[2]), atoi(argv[3]));
 	}
+	if (argc >= 5 && strcmp(argv[1], "inject") == 0) {
+		return cmd_inject((unsigned)atoi(argv[2]), (unsigned)atoi(argv[3]), atoi(argv[4]));
+	}
 	if (argc >= 4 && strcmp(argv[1], "prio") == 0) {
-		return cmd_prio((unsigned)atoi(argv[2]), (unsigned)atoi(argv[3]));
+		return cmd_prio((unsigned)atoi(argv[2]), (unsigned)atoi(argv[3]), argc > 4 ? (unsigned)atoi(argv[4]) : 40);
 	}
 	if (argc >= 4 && strcmp(argv[1], "order") == 0) {
 		return cmd_order((unsigned)atoi(argv[2]), atoi(argv[3]));
@@ -362,7 +397,7 @@ int main(int argc, char * argv[]) {
 		return cmd_shortread((unsigned)atoi(argv[2]));
 	}
 
-	fprintf(stderr, "busstress fill <s> | churn <addr> <n> | flood <addr> <dst> <n> [bytes] | sink <addr> <s> | "
+	fprintf(stderr, "busstress fill <s> | churn <addr> <n> | flood <addr> <dst> <n> [bytes] | inject <addr> <dst> <n> | sink <addr> <s> | "
 					"stall <addr> <s> | fuzz <addr> <n> <seed> | inherit <addr> | shortread <addr>\n");
 	return 2;
 }

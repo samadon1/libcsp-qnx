@@ -47,6 +47,7 @@ expect "node 17 attached" "^17 .*power" cat /dev/csp/nodes
 expect "node 18 attached" "^18 .*payload" cat /dev/csp/nodes
 expect "node to node ping through cspd (19 to 17)" "20 of 20 pings answered" ./cspnode -a 19 -n test -p 17 -c 20 -q
 expect "node pings cspd itself (19 to 16)" "20 of 20 pings answered" ./cspnode -a 19 -n test -p 16 -c 20 -q
+expect "cspd answers a free memory request after giving up its privileges" "node 16: [1-9][0-9]* bytes" ./cspnode -a 19 -n test -p 16 -c 1 -m -q
 expect "200 byte payload" "20 of 20 pings answered" ./cspnode -a 19 -n test -p 18 -c 20 -s 200 -q
 
 echo "== what cspd refuses"

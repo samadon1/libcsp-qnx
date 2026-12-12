@@ -40,6 +40,8 @@ struct cspd_ocb;
 #include <limits.h>
 #include <pthread.h>
 #include <signal.h>
+#include <netinet/in.h>
+#include <sys/socket.h>
 #include <stdarg.h>
 #include <stdbool.h>
 #include <stdio.h>
@@ -62,6 +64,7 @@ struct cspd_ocb;
 #define FRAME_MAX   (CSP_BUFFER_SIZE + CSP_PACKET_PADDING_BYTES)
 #define TEXT_MAX    8192
 #define TEXT_OPEN_MAX 64        /* open descriptors on nodes and stats */
+#define ASKED_LEN   16      /* requests remembered per node, with -S */
 #define ROUTER_RESERVE 4        /* libcsp buffers local nodes may not use up */
 #define LOG_PER_SECOND 10       /* refusals logged per second, the rest counted */
 
@@ -97,6 +100,18 @@ typedef struct {
 
 	bool fifo;              /* a tap: keep bus order, ignore priority */
 	uint8_t ceiling;        /* most urgent priority it may send with, 0 for any */
+
+	/* What this node last asked for, with -S: requests it sent from one of
+	 * its reply ports. Only an answer to one of these may be delivered to
+	 * such a port. A ring, the oldest entry is written over. */
+	struct {
+		uint16_t peer;      /* who was asked */
+		uint8_t my_port;    /* the reply port the answer must come back to */
+		uint8_t peer_port;  /* the port that was asked */
+		bool any_peer;      /* asked by broadcast: anyone may answer */
+		bool used;
+	} asked[ASKED_LEN];
+	unsigned int asked_next;
 
 	/* Clients waiting in poll() or select() */
 	iofunc_notify_t notify[3];
@@ -155,6 +170,42 @@ static struct {
 } ceilings[MAX_NODES];
 static unsigned int ceiling_count;
 static uint32_t stat_lowered;
+
+/* With -S: ports above this are reply ports. libcsp hands a frame for a
+ * reply port to whatever connection of the receiver uses that port, without
+ * looking at who sent it, so any node could drop frames into another node's
+ * open request. cspd knows who sent what, and lets a frame through to a
+ * reply port only if the receiver asked that sender, on those ports. */
+static int reply_port_above = -1;
+static uint32_t stat_unasked;
+
+/* Call with nodes_lock held. */
+static void asked_note(node_t * node, uint16_t peer, bool any_peer, uint8_t my_port, uint8_t peer_port) {
+	for (int i = 0; i < ASKED_LEN; i++) {
+		if (node->asked[i].used && node->asked[i].my_port == my_port && node->asked[i].peer_port == peer_port &&
+			node->asked[i].any_peer == any_peer && (any_peer || node->asked[i].peer == peer)) {
+			return; /* already known */
+		}
+	}
+	unsigned int slot = node->asked_next++ % ASKED_LEN;
+	node->asked[slot].peer = peer;
+	node->asked[slot].any_peer = any_peer;
+	node->asked[slot].my_port = my_port;
+	node->asked[slot].peer_port = peer_port;
+	node->asked[slot].used = true;
+}
+
+/* Call with nodes_lock held. Did this node ask for a frame from src:sport to
+ * its own port dport? */
+static bool asked_for(const node_t * node, uint16_t src, uint8_t sport, uint8_t dport) {
+	for (int i = 0; i < ASKED_LEN; i++) {
+		if (node->asked[i].used && node->asked[i].my_port == dport && node->asked[i].peer_port == sport &&
+			(node->asked[i].any_peer || node->asked[i].peer == src)) {
+			return true;
+		}
+	}
+	return false;
+}
 
 static bool rule_denies(uint16_t src, uint16_t dst, uint8_t port) {
 	for (unsigned int i = 0; i < rule_count; i++) {
@@ -342,12 +393,17 @@ static bool bus_deliver(csp_packet_t * packet, const node_t * except) {
 	if (csp_id_is_broadcast(packet->id.dst, &bus_iface)) {
 		for (int i = 0; i < MAX_NODES; i++) {
 			/* A rule against one receiver holds for broadcasts too. */
-			if (nodes[i].used && &nodes[i] != except &&
-				!rule_denies(packet->id.src, nodes[i].addr, packet->id.dport)) {
-				node_deliver(&nodes[i], packet->frame_begin, packet->frame_length);
+			if (!nodes[i].used || &nodes[i] == except) {
+				continue;
 			}
+			if (rule_denies(packet->id.src, nodes[i].addr, packet->id.dport)) {
+				stat_filtered++;
+				continue;
+			}
+			node_deliver(&nodes[i], packet->frame_begin, packet->frame_length);
+			delivered = true;
 		}
-		return true;
+		return delivered;
 	}
 
 	node_t * node = node_find(packet->id.dst);
@@ -369,8 +425,12 @@ static int bus_nexthop(csp_iface_t * iface, uint16_t via, csp_packet_t * packet,
 	csp_id_prepend(packet);
 
 	pthread_mutex_lock(&nodes_lock);
+	const node_t * to = node_find(packet->id.dst);
 	if (rule_denies(packet->id.src, packet->id.dst, packet->id.dport)) {
 		stat_filtered++;
+	} else if (reply_port_above >= 0 && packet->id.dport > reply_port_above &&
+			   (to == NULL || !asked_for(to, packet->id.src, packet->id.sport, packet->id.dport))) {
+		stat_unasked++;
 	} else {
 		tap_copy(packet->frame_begin, packet->frame_length);
 		if (!bus_deliver(packet, NULL)) {
@@ -385,12 +445,30 @@ static int bus_nexthop(csp_iface_t * iface, uint16_t via, csp_packet_t * packet,
 
 /* ---- text files ---- */
 
+/* Appends to a text buffer and never runs past its end, however much there
+ * is to say. Returns the new length. */
+static size_t put(char * out, size_t max, size_t n, const char * fmt, ...) __attribute__((format(printf, 4, 5)));
+static size_t put(char * out, size_t max, size_t n, const char * fmt, ...) {
+
+	if (n >= max) {
+		return max;
+	}
+	va_list args;
+	va_start(args, fmt);
+	int more = vsnprintf(out + n, max - n, fmt, args);
+	va_end(args);
+	if (more < 0) {
+		return n;
+	}
+	return (size_t)more < max - n ? n + (size_t)more : max;
+}
+
 static size_t text_nodes(char * out, size_t max) {
 
 	size_t n = 0;
 	time_t now = time(NULL);
 
-	n += snprintf(out + n, max - n, "%-5s %-15s %-8s %-7s %-9s %-9s %-7s %-7s %-7s %s\n",
+	n = put(out, max, n, "%-5s %-15s %-8s %-7s %-9s %-9s %-7s %-7s %-7s %s\n",
 				  "ADDR", "NAME", "PID", "UP(s)", "FROM", "TO", "QUEUED", "DROP", "SPOOF", "LIMITED");
 	pthread_mutex_lock(&nodes_lock);
 	for (int i = 0; i < MAX_NODES && n < max; i++) {
@@ -398,7 +476,7 @@ static size_t text_nodes(char * out, size_t max) {
 		if (!node->used) {
 			continue;
 		}
-		n += snprintf(out + n, max - n, "%-5u %-15s %-8d %-7ld %-9u %-9u %-7u %-7u %-7u %u\n",
+		n = put(out, max, n, "%-5u %-15s %-8d %-7ld %-9u %-9u %-7u %-7u %-7u %u\n",
 					  node->addr, node->name, (int)node->pid, (long)(now - node->since),
 					  node->from_node, node->to_node, node->count, node->drop_full, node->drop_spoof,
 					  node->drop_rate);
@@ -412,26 +490,26 @@ static size_t text_stats(char * out, size_t max) {
 
 	size_t n = 0;
 
-	n += snprintf(out + n, max - n, "router address %u/%u, CSP version %u, up %ld s\n",
+	n = put(out, max, n, "router address %u/%u, CSP version %u, up %ld s\n",
 				  bus_iface.addr, bus_iface.netmask, csp_conf.version, (long)(time(NULL) - started));
 	pthread_mutex_lock(&nodes_lock);
-	n += snprintf(out + n, max - n, "attached %u, detached %u, switched %u, no such node %u, free buffers %d\n",
+	n = put(out, max, n, "attached %u, detached %u, switched %u, no such node %u, free buffers %d\n",
 				  stat_attach, stat_detach, stat_switched, stat_noroute, csp_buffer_remaining());
 	unsigned int tap_readers = 0;
 	for (int i = 0; i < MAX_TAPS; i++) {
 		tap_readers += taps[i].used;
 	}
-	n += snprintf(out + n, max - n, "service requests refused %u, log lines held back %u\n", stat_denied,
+	n = put(out, max, n, "service requests refused %u, log lines held back %u\n", stat_denied,
 				  stat_unlogged);
-	n += snprintf(out + n, max - n, "tap readers %u, frames pushed out by more urgent ones %u, refused by a rule %u, priority lowered %u\n\n",
-				  tap_readers, stat_pushed, stat_filtered, stat_lowered);
+	n = put(out, max, n, "tap readers %u, frames pushed out by more urgent ones %u, refused by a rule %u, not asked for %u, priority lowered %u\n\n",
+				  tap_readers, stat_pushed, stat_filtered, stat_unasked, stat_lowered);
 	pthread_mutex_unlock(&nodes_lock);
-	n += snprintf(out + n, max - n, "%-8s %-9s %-9s %-9s %-8s %-8s %-7s %-10s %s\n",
+	n = put(out, max, n, "%-8s %-9s %-9s %-9s %-8s %-8s %-7s %-10s %s\n",
 				  "IFACE", "ADDR", "TX", "RX", "TXERR", "RXERR", "DROP", "TXBYTES", "RXBYTES");
 	for (csp_iface_t * ifc = csp_iflist_get(); ifc != NULL && n < max; ifc = ifc->next) {
 		char addr[16];
 		snprintf(addr, sizeof(addr), "%u/%u", ifc->addr, ifc->netmask);
-		n += snprintf(out + n, max - n, "%-8s %-9s %-9u %-9u %-8u %-8u %-7u %-10u %u\n",
+		n = put(out, max, n, "%-8s %-9s %-9u %-9u %-8u %-8u %-7u %-10u %u\n",
 					  ifc->name, addr, ifc->tx, ifc->rx, ifc->tx_error, ifc->rx_error,
 					  ifc->drop, ifc->txbytes, ifc->rxbytes);
 	}
@@ -661,6 +739,8 @@ static int io_write(resmgr_context_t * ctp, io_write_t * msg, struct cspd_ocb * 
 	}
 	uint16_t dst = scratch.id.dst;
 	bool is_broadcast = csp_id_is_broadcast(dst, &bus_iface);
+	bool to_reply_port = reply_port_above >= 0 && scratch.id.dport > reply_port_above;
+	bool from_reply_port = reply_port_above >= 0 && scratch.id.sport > reply_port_above;
 	bool on_bus = is_broadcast || csp_iflist_is_within_subnet(dst, &bus_iface);
 	bool for_cspd = on_bus && !is_broadcast && dst == bus_iface.addr;
 
@@ -670,14 +750,31 @@ static int io_write(resmgr_context_t * ctp, io_write_t * msg, struct cspd_ocb * 
 	 * here still holds below. */
 	if (on_bus && !is_broadcast && !for_cspd) {
 		pthread_mutex_lock(&nodes_lock);
-		bool known = node_find(dst) != NULL;
+		const node_t * to = node_find(dst);
+		bool known = to != NULL;
+		bool unasked = known && to_reply_port && !asked_for(to, scratch.id.src, scratch.id.sport, scratch.id.dport);
 		if (!known) {
 			stat_noroute++;
 		}
+		stat_unasked += unasked;
 		pthread_mutex_unlock(&nodes_lock);
 		if (!known) {
 			return EHOSTUNREACH;
 		}
+		if (unasked) {
+			if (log_allowed()) {
+				event("refused frame from node %u (%s) to %u port %u: node %u did not ask for it", node->addr,
+					  node->name, dst, scratch.id.dport, dst);
+			}
+			return EACCES;
+		}
+	}
+	if (is_broadcast && to_reply_port) {
+		/* Nobody answers a request by broadcast. */
+		pthread_mutex_lock(&nodes_lock);
+		stat_unasked++;
+		pthread_mutex_unlock(&nodes_lock);
+		return EACCES;
 	}
 
 	/* For cspd itself or for somewhere off this machine, libcsp's router
@@ -704,6 +801,9 @@ static int io_write(resmgr_context_t * ctp, io_write_t * msg, struct cspd_ocb * 
 	csp_id_prepend(&scratch);
 	pthread_mutex_lock(&nodes_lock);
 	stat_lowered += lowered;
+	if (from_reply_port) {
+		asked_note(node, dst, is_broadcast, scratch.id.sport, scratch.id.dport);
+	}
 	tap_copy(scratch.frame_begin, scratch.frame_length);
 	if (on_bus && !for_cspd && bus_deliver(&scratch, node)) {
 		stat_switched++;
@@ -910,6 +1010,8 @@ static int io_close_dup(resmgr_context_t * ctp, io_close_t * msg, struct cspd_oc
 		}
 		/* Wake this client's poll() before forgetting it asked. */
 		iofunc_notify_trigger_strict(ctp, node->notify, INT_MAX, IOFUNC_NOTIFY_INPUT);
+		iofunc_notify_trigger_strict(ctp, node->notify, INT_MAX, IOFUNC_NOTIFY_OUTPUT);
+		iofunc_notify_trigger_strict(ctp, node->notify, INT_MAX, IOFUNC_NOTIFY_OBAND);
 		iofunc_notify_remove(ctp, node->notify);
 		pthread_mutex_unlock(&nodes_lock);
 	}
@@ -989,8 +1091,10 @@ static void * task_services(void * param) {
 		if (packet == NULL) {
 			continue;
 		}
-		if (rule_denies(packet->id.src, bus_iface.addr, packet->id.dport)) {
-			/* A rule naming cspd covers every address cspd answers on. */
+		if (rule_denies(packet->id.src, packet->id.dst, packet->id.dport) ||
+			rule_denies(packet->id.src, bus_iface.addr, packet->id.dport)) {
+			/* A rule naming any address cspd answers on is honoured, and one
+			 * naming its bus address covers them all. */
 			pthread_mutex_lock(&nodes_lock);
 			stat_filtered++;
 			pthread_mutex_unlock(&nodes_lock);
@@ -1075,6 +1179,8 @@ static void usage(void) {
 			"  -o addr:uid  only this user may claim this address (repeatable)\n"
 			"  -D s:d:p     refuse frames from address s to address d, port p; * for any (repeatable)\n"
 			"  -C a:prio    address a may send nothing more urgent than prio, 0 critical to 3 low (repeatable)\n"
+			"  -S port      ports above this are reply ports (libcsp's default: 16); a frame to one is\n"
+			"               delivered only if the receiver asked the sender for it\n"
 			"  -P count     addresses one process may hold (default 1)\n"
 			"  -R rate      frames per second one node may send, 0 for no limit (default 0)\n"
 			"  -p priority  fixed priority of the router threads (default: as started)\n"
@@ -1097,7 +1203,7 @@ int main(int argc, char * argv[]) {
 	csp_conf.model = "QNX CSP router";
 	csp_conf.revision = "0.2";
 
-	while ((opt = getopt(argc, argv, "a:m:u:l:r:g:n:d:U:M:T:V:o:D:C:P:R:p:vh")) != -1) {
+	while ((opt = getopt(argc, argv, "a:m:u:l:r:g:n:d:U:M:T:V:o:D:C:S:P:R:p:vh")) != -1) {
 		switch (opt) {
 			case 'a': bus_addr = number(optarg, 16383, 0, "bus address"); break;
 			case 'm': bus_mask = number(optarg, 14, 0, "bus network bits"); bus_mask_set = true; break;
@@ -1144,7 +1250,7 @@ int main(int argc, char * argv[]) {
 			case 'D': {
 				/* Strict: a rule with a typo in it would protect nothing. */
 				static const unsigned long limit[3] = {16383, 16383, 63};
-				int value[3];
+				int value[3] = {0, 0, 0};
 				const char * at = optarg;
 				bool good = rule_count < MAX_RULES;
 				for (int i = 0; i < 3 && good; i++) {
@@ -1171,6 +1277,7 @@ int main(int argc, char * argv[]) {
 				rule_count++;
 				break;
 			}
+			case 'S': reply_port_above = (int)number(optarg, 62, 0, "port"); break;
 			case 'P': max_per_pid = number(optarg, MAX_NODES, 0, "count"); break;
 			case 'R': rate_limit = number(optarg, 1000000, 0, "rate"); break;
 			case 'p': router_priority = (int)number(optarg, 255, 0, "priority"); break;
@@ -1238,6 +1345,20 @@ int main(int argc, char * argv[]) {
 		udp_iface.netmask = (uint16_t)gnd_mask;
 		udp_iface.is_default = 1;
 		csp_if_udp_init(&udp_iface, &udp_conf);
+
+		/* libcsp opens the socket on a thread of its own. Wait for it
+		 * here, because after the privileges go below there may be no
+		 * right left to open one, and libcsp would not say so. */
+		for (int i = 0; i < 200 && udp_conf.sockfd == 0; i++) {
+			usleep(10000);
+		}
+		struct sockaddr_in bound;
+		socklen_t bound_len = sizeof(bound);
+		if (udp_conf.sockfd <= 0 || getsockname(udp_conf.sockfd, (struct sockaddr *)&bound, &bound_len) != 0 ||
+			ntohs(bound.sin_port) != udp_lport) {
+			fprintf(stderr, "cspd: cannot open UDP port %u for the ground link\n", udp_lport);
+			return EXIT_FAILURE;
+		}
 	}
 
 	/* Resource manager */
@@ -1305,7 +1426,7 @@ int main(int argc, char * argv[]) {
 	 *    type, not to the user. Started as cspd_t, this moves to cspd_t__run,
 	 *    which the policy in policy/cspd.secpol gives nothing at all. With
 	 *    no policy loaded it does nothing. */
-	(void)secpol_transition_type(NULL, NULL, 0);
+	int moved = secpol_transition_type(NULL, NULL, 0);
 
 	/* The services make cspd a CSP node of its own. */
 	start_thread(task_signals, 0);
@@ -1324,9 +1445,12 @@ int main(int argc, char * argv[]) {
 	/* Proof that it took: a process with no abilities cannot create a
 	 * public channel. The policy generator is the one thing that lets it. */
 	int probe = ChannelCreate(0);
-	bool locked = probe == -1;
-	if (!locked) {
+	bool locked = probe == -1 && errno == EPERM;
+	if (probe != -1) {
 		ChannelDestroy(probe);
+	}
+	if (moved != 0) {
+		event("security type not changed (%s): no policy, or a policy without a type for a running cspd", strerror(errno));
 	}
 	event("abilities %s", locked ? "all denied and locked" : "NOT locked: something let cspd take one back");
 	event("started: bus %u/%u at %s, uid %d%s%s", bus_addr, bus_mask, dir, (int)getuid(),

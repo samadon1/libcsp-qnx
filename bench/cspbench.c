@@ -37,6 +37,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <errno.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -124,8 +125,13 @@ static int run_flood(unsigned addr, unsigned dst, int size, int seconds, int gap
 			usleep((useconds_t)gap_us);
 		}
 		/* A fixed rate, so that two transports can be given the same load. */
-		while (rate > 0 && !stop_flood && now_ns() < start + sent * (1000000000u / (uint64_t)rate)) {
-			sched_yield();
+		if (rate > 0) {
+			/* Sleep until this frame's slot, so that the flood is frames
+			 * a second and not also a busy CPU. */
+			uint64_t slot = start + (uint64_t)((double)sent * 1e9 / (double)rate);
+			struct timespec until = {.tv_sec = (time_t)(slot / 1000000000u), .tv_nsec = (long)(slot % 1000000000u)};
+			while (!stop_flood && clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &until, NULL) == EINTR) {
+			}
 		}
 	}
 	double took = (double)(now_ns() - start) / 1e9;
@@ -319,7 +325,9 @@ int main(int argc, char * argv[]) {
 		ret = csp_qnxbus_open_and_add_interface(NULL, (uint16_t)addr, "bench", &iface);
 #endif
 	} else if (strcmp(transport, "zmqipc") == 0) {
+#ifdef BENCH_HAVE_ZMQ
 		ret = csp_zmqhub_init_w_endpoints((uint16_t)addr, "ipc:///tmp/cspbench-in", "ipc:///tmp/cspbench-out", 0, &iface);
+#endif
 	} else if (strcmp(transport, "zmq") == 0) {
 #ifdef BENCH_HAVE_ZMQ
 		ret = csp_zmqhub_init((uint16_t)addr, "localhost", 0, &iface);

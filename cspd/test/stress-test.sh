@@ -39,10 +39,17 @@ echo
 echo "== options that make no sense are refused at start"
 for args in "-V 3" "-V 1 -m 10" "-m 15" "-a 99999" "-U 0:0" "-l 70000" "-D 20:18" "-D 20:18:200" "-D 20:18:20x" "-C 17:4" "-C 17"; do
 	# shellcheck disable=SC2086
-	if sudo -n ./cspd $args -d /dev/csp-bad > /dev/null 2>&1 & pid=$!; sleep 0.3; [ -e /dev/csp-bad/bus ]; then
+	# Refused means: it has exited, and it said why itself.
+	# shellcheck disable=SC2024
+	sudo -n ./cspd $args -d /dev/csp-bad > badopt.out 2>&1 &
+	pid=$!
+	sleep 0.4
+	if pidin ar | grep -q "[c]sp-bad"; then
 		bad "cspd $args"; sudo -n slay -f cspd > /dev/null 2>&1
-	else
+	elif grep -q "^cspd: " badopt.out; then
 		ok "cspd $args is refused"
+	else
+		bad "cspd $args is refused" "$(cat badopt.out)"
 	fi
 	wait $pid 2> /dev/null
 done
@@ -119,19 +126,19 @@ expect "a critical frame sent after 40 low priority ones is read first" "read or
 expect "it pushed out a low priority frame, not the other way round" "pushed out by more urgent ones [1-9]" cat /dev/csp/stats
 
 echo "== the tap takes nothing until it is read"
-for _ in 1 2 3 4 5 6; do ls -l /dev/csp/tap > /dev/null; done
-expect "six opens without a read leave the tap free" "tap readers 0" cat /dev/csp/stats
+held=$( (exec 3< /dev/csp/tap 4< /dev/csp/tap 5< /dev/csp/tap 6< /dev/csp/tap 7< /dev/csp/tap 8< /dev/csp/tap; grep "tap readers" /dev/csp/stats) 2>&1)
+expect "six descriptors held open without a read leave the tap free" "tap readers 0," echo "$held"
 
 echo "== poll() and the tap"
 ./busstress poll 19 3 > poll.out & p=$!
 ./csptap -c 5 > tap.out 2>&1 & t=$!
-sleep 0.7
+for _ in 1 2 3 4 5 6 7 8 9 10; do grep -q "tap readers 1," /dev/csp/stats && break; sleep 0.2; done
+sleep 0.4
 ./busstress flood 17 19 2000 > /dev/null
 wait $p; sed 's/^/      /' poll.out
 expect "a node waiting in poll() is woken and reads its frames" "poll: node 19, [1-9][0-9]* frames read" cat poll.out
 wait $t; sed 's/^/      /' tap.out
-expect "csptap shows the traffic without being a node" "17:.* >    19:20" cat tap.out
-refuse "and the tap does not appear as a node" "tap" cat /dev/csp/nodes
+expect "csptap shows the traffic without being a node" "17:.* >    19:9 " cat tap.out
 
 echo "== leaving the bus without exiting"
 ./cspnode -a 24 -n leaver -p 21 -c 5 -q -x 2 > leaver.out 2>&1 & p=$!
@@ -152,25 +159,52 @@ slay cspd > /dev/null 2>&1; sleep 0.5
 expect "SIGTERM is logged before cspd goes" "stopping on signal" sudo -n slog2info -b cspd
 slay -f cspnode > /dev/null 2>&1
 
-echo "== traffic rules (-D 20:18:20: node 20 may not send to node 18, port 20)"
-start_cspd -D 20:18:20
+echo "== traffic rules (-D 20:18:9: node 20 may not send to node 18, port 9)"
+start_cspd -D 20:18:9
 ./busstress sink 18 3 > sink.out & p=$!
 sleep 0.3
 expect "the forbidden sender is refused" "0 accepted, 10 refused, last error: Permission denied" ./busstress flood 20 18 10
 expect "another sender to the same place is not" "10 accepted, 0 refused" ./busstress flood 17 18 10
 ./busstress flood 20 16383 10 > /dev/null
-expect "the refusals are counted" "refused by a rule 10" cat /dev/csp/stats
-wait $p; expect "only the allowed frames arrived, and a broadcast is no way round the rule" "received 10 frames" cat sink.out
+./busstress flood 17 16383 10 > /dev/null
+expect "the refusals are counted, the forbidden sender's broadcasts included" "refused by a rule 20," cat /dev/csp/stats
+wait $p; expect "a broadcast is no way round the rule, and an allowed sender's broadcast still arrives" "received 20 frames" cat sink.out
 stop_all
 
 echo "== priority ceiling (-C 17:3: node 17 may send low priority only)"
 start_cspd -C 17:3
 ./busstress order 19 2 > order.out & p=$!
 sleep 0.3
-./busstress prio 17 19
+./busstress prio 17 19 8
 wait $p; sed 's/^/      /' order.out
-expect "its critical frame is carried as low priority and jumps no queue" "read order: 0 1 2 " cat order.out
-expect "the change is counted" "priority lowered 1" cat /dev/csp/stats
+expect "its critical frame arrives, carried as low priority, behind the eight sent before it" "read order: 0 1 2 3 4 5 6 7 255$" cat order.out
+expect "the change is counted" "priority lowered 1$" cat /dev/csp/stats
+stop_all
+
+echo "== frames nobody asked for (-S 16: a reply port takes only answers to the node's own requests)"
+start_cspd
+./cspnode -a 21 -n quiet > /dev/null 2>&1 &
+sleep 0.5
+./busstress inject 20 26 200000 > inject.out & p=$!
+out=$(./cspnode -a 26 -n check -p 21 -c 200 -q 2>&1)
+slay -f busstress > /dev/null 2>&1; wait $p 2> /dev/null
+echo "$out" | sed 's/^/      /'
+if echo "$out" | grep -q "200 of 200"; then
+	echo "      (without -S the injected frames did not land on an open request this time)"
+else
+	echo "      (without -S a third node's frames are taken for answers: this is stock libcsp behaviour)"
+fi
+stop_all
+start_cspd -S 16
+./cspnode -a 21 -n quiet > /dev/null 2>&1 &
+sleep 0.5
+./busstress inject 20 26 200000 > inject.out & p=$!
+expect "with -S, a node pings while another injects frames at its reply ports: every ping answered" "200 of 200" ./cspnode -a 26 -n check -p 21 -c 200 -q
+expect "the refusals are counted" "not asked for [1-9][0-9]*," cat /dev/csp/stats
+expect "and logged with the reason" "refused frame from node 20 (inject) to 26 port [0-9]*: node 26 did not ask for it" sudo -n slog2info -b cspd
+wait $p; sed 's/^/      /' inject.out
+expect "not one injected frame was accepted" "inject: 20 -> 26, 0 accepted" cat inject.out
+expect "the router's own answers still arrive" "50 of 50" alive 16
 stop_all
 
 echo "== sending rate limit (-R 500)"

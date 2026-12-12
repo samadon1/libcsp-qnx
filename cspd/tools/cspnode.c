@@ -53,9 +53,9 @@ int main(int argc, char * argv[]) {
 
 	const char * path = NULL;
 	const char * name = "node";
-	int addr = -1, target = -1, count = 5, size = 32, quiet = 0, linger = 0, attack = 0, opt;
+	int addr = -1, target = -1, count = 5, size = 32, quiet = 0, linger = 0, attack = 0, memfree = 0, opt;
 
-	while ((opt = getopt(argc, argv, "a:n:p:c:s:d:x:kqh")) != -1) {
+	while ((opt = getopt(argc, argv, "a:n:p:c:s:d:x:kmqh")) != -1) {
 		switch (opt) {
 			case 'a': addr = atoi(optarg); break;
 			case 'n': name = optarg; break;
@@ -66,6 +66,7 @@ int main(int argc, char * argv[]) {
 			case 'q': quiet = 1; break;
 			case 'x': linger = atoi(optarg); break;
 			case 'k': attack = 1; break;
+			case 'm': memfree = 1; break;
 			default:
 				fprintf(stderr, "cspnode -a addr [-n name] [-p target [-c count] [-s size] [-q]] [-d bus-device]\n");
 				return opt == 'h' ? 0 : 2;
@@ -99,6 +100,12 @@ int main(int argc, char * argv[]) {
 		return 0;
 	}
 
+	if (memfree) {
+		uint32_t bytes = 0;
+		int res = csp_get_memfree((uint16_t)target, 500, &bytes);
+		printf("free memory reported by node %d: %s%u bytes\n", target, res == CSP_ERR_NONE ? "" : "no reply, ", bytes);
+	}
+
 	if (attack) {
 		/* What a hostile node would try against a stock libcsp node: read
 		 * memory at address 0, write memory, change a route, reboot. */
@@ -122,7 +129,7 @@ int main(int argc, char * argv[]) {
 	}
 
 	/* csp_ping() reports whole milliseconds, so time the round trip here. */
-	int ok = 0;
+	int ok = 0, not_sent = 0;
 	double min = 0, max = 0, sum = 0;
 	for (int i = 0; i < count; i++) {
 		struct timespec t0, t1;
@@ -136,8 +143,14 @@ int main(int argc, char * argv[]) {
 			sum += us;
 			ok++;
 			if (!quiet) printf("ping %d -> %d: reply in %.0f us\n", addr, target, us);
-		} else if (!quiet) {
-			printf("ping %d -> %d: no reply\n", addr, target);
+		} else {
+			/* Refused on the spot (no buffer, no connection) is a different
+			 * failure from a reply that never came. */
+			double waited_ms = (t1.tv_sec - t0.tv_sec) * 1e3 + (t1.tv_nsec - t0.tv_nsec) / 1e6;
+			if (waited_ms < 500) {
+				not_sent++;
+			}
+			if (!quiet) printf("ping %d -> %d: %s\n", addr, target, waited_ms < 500 ? "could not be sent" : "no reply");
 		}
 		fflush(stdout);
 		if (!quiet) usleep(100000);
@@ -146,6 +159,10 @@ int main(int argc, char * argv[]) {
 		printf("round trip min %.0f us, mean %.0f us, max %.0f us (%d byte payload)\n", min, sum / ok, max, size);
 	}
 	printf("%d of %d pings answered\n", ok, count);
+	if (not_sent > 0) {
+		printf("%d could not be sent: this node had no free libcsp buffer or connection (%d buffers free now)\n", not_sent,
+			   csp_buffer_remaining());
+	}
 	fflush(stdout);
 
 	/* Leave the bus the tidy way, then show that the address is free while
