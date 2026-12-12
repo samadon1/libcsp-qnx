@@ -2,21 +2,21 @@ Ground station: upstream libcsp csp_client on Linux 7.0.0-1021-gcp, unmodified, 
 Target: QNX qnxqemu 8.0.0 2026/06/05-16:26:03EDT x86pc x86_64
 
 $ csp_client -u <target> -a 1 -C 16 -T 4      (16 is cspd, 17 and 18 are processes behind it)
-Client successfully pinged the server 25 times
+Client successfully pinged the server 23 times
 
 $ csp_client -u <target> -a 1 -C 17 -T 4      (16 is cspd, 17 and 18 are processes behind it)
 Client successfully pinged the server 25 times
 
 $ csp_client -u <target> -a 1 -C 18 -T 4      (16 is cspd, 17 and 18 are processes behind it)
-Client successfully pinged the server 25 times
+Client successfully pinged the server 24 times
 
 $ cat /dev/csp/stats      (on the target, after)
 router address 16/10, CSP version 2, up 17 s
 attached 4, detached 2, switched 2040, no such node 0, free buffers 14
 service requests refused 0, log lines held back 0
-tap readers 0, frames pushed out by more urgent ones 0, refused by a rule 0
+tap readers 0, frames pushed out by more urgent ones 0, refused by a rule 0, priority lowered 0
 
 IFACE    ADDR      TX        RX        TXERR    RXERR    DROP    TXBYTES    RXBYTES
 LOOP     0/14      0         0         0        0        0       0          0
-BUS      16/10     150       50        0        0        0       6100       5000
-UDP      2/10      75        225       0        0        0       7500       9150
+BUS      16/10     147       49        0        0        0       5978       4900
+UDP      2/10      72        216       0        0        0       7200       8784

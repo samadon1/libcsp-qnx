@@ -7,6 +7,11 @@ PASS  cspd -m 15 is refused
 PASS  cspd -a 99999 is refused
 PASS  cspd -U 0:0 is refused
 PASS  cspd -l 70000 is refused
+PASS  cspd -D 20:18 is refused
+PASS  cspd -D 20:18:200 is refused
+PASS  cspd -D 20:18:20x is refused
+PASS  cspd -C 17:4 is refused
+PASS  cspd -C 17 is refused
 
 cspd memory before: 1384K 412K 512K/1280K
 == taking addresses
@@ -26,25 +31,25 @@ PASS  a forked child cannot use its parent's address
       read with a 0 byte buffer: returns 0
 PASS  a read too small for a frame is refused, not cut short
 == floods
-      flood: 17 -> 18, 50000 accepted, 0 refused, 69357 frames/s
-      sink: node 18 received 15998 frames
+      flood: 17 -> 18, 50000 accepted, 0 refused, 68192 frames/s
+      sink: node 18 received 16253 frames
 PASS  after a flood at a reading node, the bus answers
 PASS  during a flood at a node that never reads, others get every ping
-      flood: 17 -> 19, 20000 accepted, 0 refused, 68003 frames/s
-      flood: 17 -> 16, 45724 accepted, 4276 refused, last error: No buffer space available, 37618 frames/s
-      flood: 17 -> 1, 46058 accepted, 3942 refused, last error: No buffer space available, 38231 frames/s
-      flood: 17 -> 16383, 20000 accepted, 0 refused, 42139 frames/s
-      flood: 17 -> 25, 0 accepted, 20000 refused, last error: No route to host, 67291 frames/s
+      flood: 17 -> 19, 20000 accepted, 0 refused, 66154 frames/s
+      flood: 17 -> 16, 45586 accepted, 4414 refused, last error: No buffer space available, 38674 frames/s
+      flood: 17 -> 1, 45351 accepted, 4649 refused, last error: No buffer space available, 38362 frames/s
+      flood: 17 -> 16383, 20000 accepted, 0 refused, 42092 frames/s
+      flood: 17 -> 25, 0 accepted, 20000 refused, last error: No route to host, 68798 frames/s
 PASS  after floods at cspd, off the bus, broadcast and at nobody: nodes answer
 PASS  and cspd itself answers
 PASS  every libcsp buffer is back
 PASS  during a flood at cspd, node to node traffic is untouched
 == random input
       fuzz: seed 1, 20000 operations, 7966 accepted, 12034 refused
-      fuzz: seed 2, 20000 operations, 7853 accepted, 12147 refused
-      fuzz: seed 3, 20000 operations, 7896 accepted, 12104 refused
+      fuzz: seed 2, 20000 operations, 7851 accepted, 12149 refused
+      fuzz: seed 3, 20000 operations, 7893 accepted, 12107 refused
       fuzz: seed 4, 20000 operations, 8020 accepted, 11980 refused
-      fuzz: seed 5, 20000 operations, 8028 accepted, 11972 refused
+      fuzz: seed 5, 20000 operations, 8029 accepted, 11971 refused
 PASS  after 100000 random writes, reads and devctls: nodes answer
 PASS  and cspd itself answers
 == requests cspd must never serve
@@ -52,7 +57,7 @@ PASS  and cspd itself answers
       memory write: no reply
       route change: no reply
       reboot and shutdown requests sent
-      round trip min 22 us, mean 175 us, max 430 us (32 byte payload)
+      round trip min 20 us, mean 131 us, max 327 us (32 byte payload)
       20 of 20 pings answered
 PASS  memory read, memory write and route change get no reply
 PASS  cspd is still there after them and after reboot and shutdown requests
@@ -61,14 +66,16 @@ PASS  the refusals are counted
       read order: 255(critical) 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14
 PASS  a critical frame sent after 40 low priority ones is read first
 PASS  it pushed out a low priority frame, not the other way round
+== the tap takes nothing until it is read
+PASS  six opens without a read leave the tap free
 == poll() and the tap
-      poll: node 19, 946 frames read after 52 wakeups, 15 quiet timeouts
+      poll: node 19, 1085 frames read after 61 wakeups, 15 quiet timeouts
 PASS  a node waiting in poll() is woken and reads its frames
-        0.721479     17:20 >    19:20  norm  flags 00   32 bytes
-        0.721595     17:20 >    19:20  norm  flags 00   32 bytes
-        0.721620     17:20 >    19:20  norm  flags 00   32 bytes
-        0.721637     17:20 >    19:20  norm  flags 00   32 bytes
-        0.721652     17:20 >    19:20  norm  flags 00   32 bytes
+        0.719896     17:20 >    19:20  norm  flags 00   32 bytes
+        0.719977     17:20 >    19:20  norm  flags 00   32 bytes
+        0.720011     17:20 >    19:20  norm  flags 00   32 bytes
+        0.720057     17:20 >    19:20  norm  flags 00   32 bytes
+        0.720075     17:20 >    19:20  norm  flags 00   32 bytes
 PASS  csptap shows the traffic without being a node
 PASS  and the tap does not appear as a node
 == leaving the bus without exiting
@@ -85,10 +92,14 @@ PASS  SIGTERM is logged before cspd goes
 PASS  the forbidden sender is refused
 PASS  another sender to the same place is not
 PASS  the refusals are counted
-PASS  only the allowed frames arrived
+PASS  only the allowed frames arrived, and a broadcast is no way round the rule
+== priority ceiling (-C 17:3: node 17 may send low priority only)
+      read order: 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15
+PASS  its critical frame is carried as low priority and jumps no queue
+PASS  the change is counted
 == sending rate limit (-R 500)
-      flood: 17 -> 18, 87 accepted, 4913 refused, last error: Resource temporarily unavailable, 66248 frames/s
-PASS  a node sending 5000 frames at once gets about its burst through (87)
+      flood: 17 -> 18, 85 accepted, 4915 refused, last error: Resource temporarily unavailable, 68189 frames/s
+PASS  a node sending 5000 frames at once gets about its burst through (85)
 PASS  the sender is the one charged (LIMITED column)
 
-38 passed, 0 failed
+46 passed, 0 failed
