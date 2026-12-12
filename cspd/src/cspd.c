@@ -1511,7 +1511,7 @@ int main(int argc, char * argv[]) {
 		ChannelDestroy(probe);
 	}
 	if (moved != 0) {
-		event("security type not changed (%s): no policy, or a policy without a type for a running cspd", strerror(errno));
+		event("no security policy here gives a running cspd a type of its own, so its type stays as it is");
 	}
 	event("abilities %s", locked ? "all denied and locked" : "NOT locked: something let cspd take one back");
 	event("started: bus %u/%u at %s, uid %d%s%s", bus_addr, bus_mask, dir, (int)getuid(),
