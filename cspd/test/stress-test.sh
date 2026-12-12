@@ -148,6 +148,16 @@ slay cspd > /dev/null 2>&1; sleep 0.5
 expect "SIGTERM is logged before cspd goes" "stopping on signal" sudo -n slog2info -b cspd
 slay -f cspnode > /dev/null 2>&1
 
+echo "== traffic rules (-D 20:18:20: node 20 may not send to node 18, port 20)"
+start_cspd -D 20:18:20
+./busstress sink 18 3 > sink.out & p=$!
+sleep 0.3
+expect "the forbidden sender is refused" "0 accepted, 10 refused, last error: Permission denied" ./busstress flood 20 18 10
+expect "another sender to the same place is not" "10 accepted, 0 refused" ./busstress flood 17 18 10
+expect "the refusals are counted" "refused by a rule 10" cat /dev/csp/stats
+wait $p; expect "only the allowed frames arrived" "received 10 frames" cat sink.out
+stop_all
+
 echo "== sending rate limit (-R 500)"
 start_cspd -R 500
 ./busstress sink 18 2 > /dev/null & p=$!

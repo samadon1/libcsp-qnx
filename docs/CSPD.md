@@ -55,6 +55,7 @@ The address is then recorded against the open file and the sender's process id. 
 - The caller is the process that claimed the address. A forked child or a process that was passed the descriptor gets `EPERM`.
 - The source address in the frame is the address the connection claimed. A mismatch is refused with `EPERM`, counted and logged. This is only possible because the kernel identifies the connection. A proxy on a socket has no such knowledge.
 - With `-R`, the node is inside its sending rate. Over it, `EAGAIN`, and the refusal is counted against the sender.
+- No `-D src:dst:port` rule forbids it. `-D 19:17:11` says the process holding address 19 may not send to port 11 of address 17, whatever it claims to be, because it cannot claim to be anyone else. The same rules apply to frames arriving from outside links. Refused frames get `EACCES` and are counted.
 
 If the destination is another local node the frame is handed to it directly, in the sender's own time slice and at the sender's priority. Otherwise it goes to libcsp's router inside `cspd`, which delivers it to `cspd`'s own services or forwards it out of an external interface. A destination on the bus that nobody holds gets `EHOSTUNREACH` at once, where a socket bus would let the sender wait for a timeout.
 
@@ -114,6 +115,7 @@ libcsp's position, stated in its issue tracker, is that the network inside a sat
 | reboot or shut down the machine through the router | done if the node runs as root | port not served, and `cspd` is not root |
 | exhaust the buffer pool | pool is shared by everything in the process | local traffic does not use the pool |
 | flood a node | frames queue or drop first come first served | drops are per node, urgent frames go first, optional rate limit |
+| send to a node or port it has no business with | accepted | `EACCES` with a `-D` rule |
 | flood the log | n/a | ten refusals a second are logged, the rest counted |
 | send malformed or oversized frames | parsed from a byte stream | the kernel gives the true length, `EINVAL` or `EMSGSIZE` |
 | listen to everyone's traffic | any subscriber can | a file permission |

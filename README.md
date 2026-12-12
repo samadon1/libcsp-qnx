@@ -23,7 +23,7 @@ Tested on QNX 8.0.0 x86_64 (the QNX Everywhere quick start image under QEMU with
 | Linux client to QNX server, ZeroMQ | 32 of 32 pings, 32 packets | `results/qnx-x86_64/interop/zmq-*` |
 
 | `cspd` router: 26 checks on the target | 26 passed, 0 failed | `results/qnx-x86_64/cspd-test.log` |
-| `cspd` under attack: floods, 100,000 random operations, forged frames, memory and reboot requests | 34 passed, 0 failed, memory use unchanged | `results/qnx-x86_64/cspd-stress.log` |
+| `cspd` under attack: floods, 100,000 random operations, forged frames, memory and reboot requests | 38 passed, 0 failed, memory use unchanged | `results/qnx-x86_64/cspd-stress.log` |
 | Round trip between two processes, one CPU: `cspd`, UDP loopback, ZeroMQ hub | median 21 / 199 / 1,516 microseconds | `results/qnx-x86_64/bench/bench.log` |
 | The same with the CPU kept busy by lower priority work | `cspd` unchanged, UDP 390, ZeroMQ hub delivers nothing | `docs/BENCHMARKS.md` |
 | Linux ground station to processes behind `cspd` | every ping answered for the router and both nodes | `results/qnx-x86_64/cspd-ground.log` |
@@ -111,6 +111,7 @@ What the QNX design gives that stock libcsp, with its ZeroMQ proxy, does not:
 - **Priority works, end to end.** While `cspd` switches a frame it runs at the sender's priority, by the kernel's own rule. Busy lower priority work cannot hold up an urgent frame, and no one has to tune the router. The same test stops the ZeroMQ hub dead. Queues are ordered by the CSP priority field, so a critical frame goes ahead of a flood of routine ones.
 - **It is fast.** A round trip between two processes takes 21 microseconds at the median on one emulated CPU, against 199 for UDP loopback and 1,516 for the ZeroMQ hub.
 - **The router cannot be turned against the system.** libcsp's stock service handler will read and write memory, change routes and reboot for anyone who can reach it. `cspd` answers ping, ident, counters and uptime, and nothing else. It needs root only to register `/dev/csp`, then drops to an ordinary user (`-U uid:gid`).
+- **A firewall for the bus.** `-D 19:17:11` forbids the process at address 19 from sending to port 11 of address 17. It means something here because 19 cannot pretend to be anyone else.
 - **You can watch the bus without touching it.** `csptap` reads `/dev/csp/tap` and prints every frame. Who may do that is a file permission.
 - **Nodes survive a router restart.** They notice the bus is gone and rejoin with the same address when it is back.
 - **It is an ordinary file.** `poll()`, `select()`, `cat /dev/csp/nodes`, `slog2info`.
@@ -127,7 +128,7 @@ cat /dev/csp/nodes
 ./cspnode -a 19 -p 17            # ping node 17 from a third process
 ```
 
-`scripts/test-cspd.sh qnxuser@<target-ip> x86_64 <linux-libcsp-build>` runs 26 checks of normal behaviour, including killing a node with `kill -9` and restarting the router under live nodes, then 34 checks that try to break it: floods, address grabbing, forged frames, inherited descriptors, 100,000 random operations, and the memory, route and reboot requests a stock libcsp node would obey.
+`scripts/test-cspd.sh qnxuser@<target-ip> x86_64 <linux-libcsp-build>` runs 26 checks of normal behaviour, including killing a node with `kill -9` and restarting the router under live nodes, then 38 checks that try to break it: floods, address grabbing, forged frames, inherited descriptors, 100,000 random operations, and the memory, route and reboot requests a stock libcsp node would obey.
 
 `docs/CSPD.md` describes the design and what it defends against. `docs/BENCHMARKS.md` has the measurements and how to repeat them.
 

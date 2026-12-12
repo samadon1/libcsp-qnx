@@ -135,6 +135,25 @@ static struct {
 } owners[MAX_NODES];
 static unsigned int owner_count;
 
+/* Traffic that is not allowed, from -D. -1 matches anything. Set once at
+ * start, read only afterwards. */
+#define MAX_RULES 32
+static struct {
+	int src, dst, port;
+} rules[MAX_RULES];
+static unsigned int rule_count;
+static uint32_t stat_filtered;
+
+static bool rule_denies(uint16_t src, uint16_t dst, uint8_t port) {
+	for (unsigned int i = 0; i < rule_count; i++) {
+		if ((rules[i].src < 0 || rules[i].src == src) && (rules[i].dst < 0 || rules[i].dst == dst) &&
+			(rules[i].port < 0 || rules[i].port == port)) {
+			return true;
+		}
+	}
+	return false;
+}
+
 static int bus_nexthop(csp_iface_t * iface, uint16_t via, csp_packet_t * packet, int from_me);
 
 static csp_iface_t bus_iface = {
@@ -338,7 +357,9 @@ static int bus_nexthop(csp_iface_t * iface, uint16_t via, csp_packet_t * packet,
 	csp_id_prepend(packet);
 
 	pthread_mutex_lock(&nodes_lock);
-	if (!bus_deliver(packet, NULL)) {
+	if (rule_denies(packet->id.src, packet->id.dst, packet->id.dport)) {
+		stat_filtered++;
+	} else if (!bus_deliver(packet, NULL)) {
 		stat_noroute++;
 	}
 	pthread_mutex_unlock(&nodes_lock);
@@ -387,8 +408,8 @@ static size_t text_stats(char * out, size_t max) {
 	}
 	n += snprintf(out + n, max - n, "service requests refused %u, log lines held back %u\n", stat_denied,
 				  stat_unlogged);
-	n += snprintf(out + n, max - n, "tap readers %u, frames pushed out by more urgent ones %u\n\n", tap_readers,
-				  stat_pushed);
+	n += snprintf(out + n, max - n, "tap readers %u, frames pushed out by more urgent ones %u, refused by a rule %u\n\n",
+				  tap_readers, stat_pushed, stat_filtered);
 	pthread_mutex_unlock(&nodes_lock);
 	n += snprintf(out + n, max - n, "%-8s %-9s %-9s %-9s %-8s %-8s %-7s %-10s %s\n",
 				  "IFACE", "ADDR", "TX", "RX", "TXERR", "RXERR", "DROP", "TXBYTES", "RXBYTES");
@@ -600,6 +621,16 @@ static int io_write(resmgr_context_t * ctp, io_write_t * msg, struct cspd_ocb * 
 	if (!rate_ok(node)) {
 		node->drop_rate++;
 		return EAGAIN;
+	}
+	if (rule_denies(scratch.id.src, scratch.id.dst, scratch.id.dport)) {
+		pthread_mutex_lock(&nodes_lock);
+		stat_filtered++;
+		pthread_mutex_unlock(&nodes_lock);
+		if (log_allowed()) {
+			event("refused frame from node %u (%s) to %u port %u: not allowed by -D", node->addr, node->name,
+				  scratch.id.dst, scratch.id.dport);
+		}
+		return EACCES;
 	}
 	node->from_node++;
 
@@ -985,6 +1016,7 @@ static void usage(void) {
 			"  -T mode      permissions of the tap device, octal (default 440)\n"
 			"  -V version   CSP header version, 1 or 2 (default 2)\n"
 			"  -o addr:uid  only this user may claim this address (repeatable)\n"
+			"  -D s:d:p     refuse frames from address s to address d, port p; * for any (repeatable)\n"
 			"  -P count     addresses one process may hold (default 1)\n"
 			"  -R rate      frames per second one node may send, 0 for no limit (default 0)\n"
 			"  -p priority  fixed priority of the router threads (default: as started)\n"
@@ -1007,7 +1039,7 @@ int main(int argc, char * argv[]) {
 	csp_conf.model = "QNX CSP router";
 	csp_conf.revision = "0.2";
 
-	while ((opt = getopt(argc, argv, "a:m:u:l:r:g:n:d:U:M:T:V:o:P:R:p:vh")) != -1) {
+	while ((opt = getopt(argc, argv, "a:m:u:l:r:g:n:d:U:M:T:V:o:D:P:R:p:vh")) != -1) {
 		switch (opt) {
 			case 'a': bus_addr = number(optarg, 16383, 0, "bus address"); break;
 			case 'm': bus_mask = number(optarg, 14, 0, "bus network bits"); bus_mask_set = true; break;
@@ -1036,6 +1068,22 @@ int main(int argc, char * argv[]) {
 				owners[owner_count].addr = (uint16_t)addr;
 				owners[owner_count].uid = (uid_t)owner;
 				owner_count++;
+				break;
+			}
+			case 'D': {
+				char field[3][8];
+				int value[3];
+				if (rule_count == MAX_RULES || sscanf(optarg, "%7[0-9*]:%7[0-9*]:%7[0-9*]", field[0], field[1], field[2]) != 3) {
+					fprintf(stderr, "cspd: -D wants src:dst:port, each a number or *\n");
+					return EXIT_FAILURE;
+				}
+				for (int i = 0; i < 3; i++) {
+					value[i] = field[i][0] == '*' ? -1 : atoi(field[i]);
+				}
+				rules[rule_count].src = value[0];
+				rules[rule_count].dst = value[1];
+				rules[rule_count].port = value[2];
+				rule_count++;
 				break;
 			}
 			case 'P': max_per_pid = number(optarg, MAX_NODES, 0, "count"); break;
