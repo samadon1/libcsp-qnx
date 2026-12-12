@@ -125,6 +125,10 @@ libcsp is designed for a bus where every node is trusted, which is a reasonable 
 | pose as the router | start a broker on the same port | the policy lets one type register `/dev/csp` |
 | take over the router through a bug in it | gets what the process has, often root | no user, type or ability left to use |
 
+The "stock" column is not a guess for the management requests. `bench/run-trustcheck.sh` sets up a node the way libcsp's own examples do, on libcsp's ZeroMQ hub, and has another node send it one stock "read memory" request for an address that is not mapped. The node dies of a segmentation fault (`results/qnx-x86_64/trustcheck.log`). That is the handler doing what it was written to do: `memcpy()` from the address it was given. The same node behind `cspd` started with `-D '*:18:0'` never sees the frame, keeps running, and `cspd` logs who tried.
+
+`cspd` protects itself from these requests always. It protects the nodes behind it only where a `-D` rule says so, because a node may have a real use for them.
+
 `cspd/test/stress-test.sh` does all of this to a running `cspd`, with 100,000 random writes, reads and devctls on top, and checks that the other nodes get every ping answered throughout and that `cspd`'s memory use has not changed.
 
 ## Privilege

@@ -1,0 +1,16 @@
+Running suite(s): Queue
+ Packet Buffer
+ HMAC
+ route
+ Deduplication
+ Wire format
+ ZMQHUB
+ZMQ RX ZMQTEST: too short datalen: 4 - expected at least 5 bytes
+ZMQ RX ZMQTEST: too long datalen: 262 - expected at most 261 bytes
+ZMQ RX ZMQTEST: too long datalen: 4358 - expected at most 261 bytes
+ZMQ RX ZMQTEST: too short datalen: 5 - expected at least 6 bytes
+ZMQ RX ZMQTEST: too long datalen: 263 - expected at most 262 bytes
+ZMQ RX ZMQTEST: too long datalen: 4359 - expected at most 262 bytes
+ZMQ RX ZMQTEST: multipart messages are not supported
+ZMQ RX ZMQTEST: multipart messages are not supported
+100%: Checks: 18, Failures: 0, Errors: 0

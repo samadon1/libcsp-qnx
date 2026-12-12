@@ -1,0 +1,31 @@
+QNX qnxqemu 8.0.0 2026/06/05-16:26:03EDT x86pc x86_64
+
+== 1. A stock node on libcsp's ZeroMQ hub. Any other node sends it one frame.
+ping node 18: answered
+asking node 18 to read 4 bytes of its memory at address 0x10 and send them back
+no reply
+./run-trustcheck.sh: line 21: 54558748 segmentation violation     (core dumped) ./trustcheck -t zmq -a 18 victim > victim.out 2>&1
+ping node 18: no reply
+the node's own output:
+    victim: alive, 1 s
+    victim: alive, 2 s
+    victim: alive, 3 s
+    victim: alive, 4 s
+the node is no longer running
+
+== 2. The same node behind cspd started with -D '*:18:0' (nobody may send to node 18's management port).
+ping node 18: answered
+asking node 18 to read 4 bytes of its memory at address 0x10 and send them back
+no reply
+ping node 18: answered
+the node's own output:
+    victim: alive, 1 s
+    victim: alive, 2 s
+    victim: alive, 3 s
+    victim: alive, 4 s
+    victim: alive, 5 s
+    victim: alive, 6 s
+    victim: alive, 7 s
+the node is still running
+cspd's log:
+    cspd: refused frame from node 23 (trust) to 18 port 0: not allowed by -D

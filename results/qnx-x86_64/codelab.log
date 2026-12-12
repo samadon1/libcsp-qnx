@@ -1,0 +1,39 @@
+
+### step 1
+crw-rw-rw-  1 root root 0,   1 2026-12-12 17:35 /dev/mbus
+write status 0
+cat status 0
+mbus: /dev/mbus is ready
+
+### step 2
+mbus: /dev/mbus is ready
+mbus: pid 54972442 wrote 6 bytes: hello
+mbus: pid 54972442 wrote 15 bytes: second message
+
+### step 3: the bug
+hello
+again
+     pid tid name                         prio STATE          Blocked 
+55189531   1 proc/boot/cat                 10r REPLY          55181341
+after kill:
+55189531   1 proc/boot/cat                 10r REPLY          55181341
+after kill -9:
+55189531   1 proc/boot/cat                 10r REPLY          55181341
+mbus: /dev/mbus is ready
+mbus: pid 54972442 wrote 6 bytes, delivered to 1 reader(s)
+mbus: pid 54972442 wrote 6 bytes, delivered to 1 reader(s)
+
+### mbus: fixed
+hello
+hello
+after kills:
+     pid tid name                         prio STATE          Blocked 
+mbus: /dev/mbus is ready
+mbus: pid 54972442 wrote 6 bytes, delivered to 2 reader(s)
+mbus: pid 54972442 closed its connection
+mbus: pid 55377950 interrupted while waiting, releasing it
+mbus: pid 55377950 closed its connection
+mbus: pid 55382045 interrupted while waiting, releasing it
+mbus: pid 55382045 closed its connection
+mbus: pid 54972442 wrote 7 bytes, delivered to 0 reader(s)
+mbus: pid 54972442 closed its connection

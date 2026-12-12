@@ -1,0 +1,11 @@
+$ ./build.sh x86_64 aarch64le     (exit status 0; QNX SDP 8.0, qcc)
+$ file build/*-aarch64le/...
+qnx-aarch64le/libcsp.a:                   current ar archive
+qnx-aarch64le/unittests/csp_tests:        ELF 64-bit LSB pie executable, ARM aarch64, version 1 (SYSV), dynamically linked, interpreter /usr/lib/ldqnx-64.so.2, with debug_info, not stripped
+qnx-aarch64le/examples/csp_server_client: ELF 64-bit LSB pie executable, ARM aarch64, version 1 (SYSV), dynamically linked, interpreter /usr/lib/ldqnx-64.so.2, with debug_info, not stripped
+cspd-aarch64le/cspd:                      ELF 64-bit LSB pie executable, ARM aarch64, version 1 (SYSV), dynamically linked, interpreter /usr/lib/ldqnx-64.so.2, with debug_info, not stripped
+cspd-aarch64le/cspnode:                   ELF 64-bit LSB pie executable, ARM aarch64, version 1 (SYSV), dynamically linked, interpreter /usr/lib/ldqnx-64.so.2, with debug_info, not stripped
+cspd-aarch64le/csptap:                    ELF 64-bit LSB pie executable, ARM aarch64, version 1 (SYSV), dynamically linked, interpreter /usr/lib/ldqnx-64.so.2, with debug_info, not stripped
+bench-aarch64le/cspbench:                 ELF 64-bit LSB pie executable, ARM aarch64, version 1 (SYSV), dynamically linked, interpreter /usr/lib/ldqnx-64.so.2, with debug_info, not stripped
+
+Built, not run: there is no ARM QNX target in this setup.

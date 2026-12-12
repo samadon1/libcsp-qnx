@@ -38,6 +38,7 @@ Tested on QNX 8.0.0 x86_64 (the QNX Everywhere quick start image under QEMU with
 | `cspd` on a target that enforces a QNX security policy: fake router refused, unlisted programs cannot connect, router holds no abilities | 10 passed, 0 failed | `results/qnx-x86_64/cspd-secpol.log` |
 | Round trip between two processes, one CPU: `cspd`, UDP loopback, ZeroMQ hub | median 21 / 195 / 1,522 microseconds | `results/qnx-x86_64/bench/bench.log` |
 | The same with the CPU kept busy by lower priority work | `cspd` unchanged (20.8), UDP 357, ZeroMQ hub delivers nothing until its broker is raised by hand, then 3,918 | `results/qnx-x86_64/bench/bench.log` |
+| One stock "read memory" request sent to a stock libcsp node on the ZeroMQ hub, and to the same node behind `cspd` with one rule | on the hub the node crashes; behind `cspd` it keeps running and the attempt is logged | `results/qnx-x86_64/trustcheck.log` |
 | Linux ground station to processes behind `cspd` | every ping answered for the router and both nodes | `results/qnx-x86_64/cspd-ground.log` |
 | Demo: three subsystem processes, supervisor, Linux ground station, five faults | ran to the end, transcript saved | `results/qnx-x86_64/demo.log` |
 
@@ -47,7 +48,7 @@ Enabled on QNX: the core stack (routing, RDP, SFP, CMP, HMAC, CRC32, promiscuous
 
 Known limits:
 
-- **aarch64le builds but has not been run.** There is no ARM QNX target in this setup. The library, unit tests and examples compile and link for it.
+- **aarch64le builds but has not been run.** There is no ARM QNX target in this setup. The library, unit tests, examples, `cspd` and the tools compile and link for it (`results/qnx-aarch64le/build.txt`).
 - **No CAN or raw Ethernet driver.** Upstream's drivers for those are Linux only (SocketCAN, `AF_PACKET`). The protocol layers above them are built, so a QNX driver only has to supply frames.
 - **The serial driver compiles but was not exercised.** The emulator had no second serial port wired up.
 - **The security policy run used a second image.** The quick start image loads no policy. The policy test ran on an image built with `mkqnximage --secpol=secure` from a policy QNX's generator wrote; `policy/cspd.secpol` is the part of it that concerns `cspd`.
@@ -225,7 +226,7 @@ The pull request to libcsp carries the same changes as `patches/` and `qnx/arch`
 
 ## Codelab
 
-[`codelab/`](codelab/README.md) is a step by step tutorial that builds a small message bus as a QNX resource manager: registering a path, identifying the sender, a `read()` that blocks, the unblock handler people forget, and death notification. It is the technique `cspd` is built on, in about 140 lines.
+[`codelab/`](codelab/README.md) is a step by step tutorial that builds a small message bus as a QNX resource manager: registering a path, identifying the sender, a `read()` that blocks, the unblock handler people forget, and death notification. It is the technique `cspd` is built on, in about 140 lines. Every step was run on the target as written, including the bug in step 3, where `kill -9` does nothing (`results/qnx-x86_64/codelab.log`).
 
 ## Licence
 
