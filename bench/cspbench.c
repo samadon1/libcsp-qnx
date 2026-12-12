@@ -127,6 +127,7 @@ static int run_ping(unsigned dst, long count, long warmup, int size, int gap_us,
 		return 1;
 	}
 	long got = 0, lost = 0;
+	int ever = 0, silent = 0;
 	uint64_t started = 0;
 
 	for (long i = -warmup; i < count; i++) {
@@ -158,15 +159,22 @@ static int run_ping(unsigned dst, long count, long warmup, int size, int gap_us,
 		}
 		uint64_t t1 = now_ns();
 
+		if (reply != NULL) {
+			ever = 1;
+		} else if (!ever && ++silent == 25) {
+			/* Nothing is getting through at all. Each further try would
+			 * cost another timeout and say the same. */
+			count = silent;
+			got = 0;
+			break;
+		}
 		if (i < 0) {
 			continue;
 		}
 		if (reply == NULL) {
 			lost++;
-			if ((got == 0 && lost == 25) || lost == 300) {
-				/* Nothing, or far too little, is getting through. Each
-				 * further try would cost another timeout and say the
-				 * same. Report what there is. */
+			if (lost == 300) {
+				/* Far too little is getting through. Report what there is. */
 				count = i + 1;
 				break;
 			}
