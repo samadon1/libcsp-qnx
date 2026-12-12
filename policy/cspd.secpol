@@ -8,6 +8,8 @@
 #
 # They are an excerpt. A bootable policy also needs the rules for the
 # system's own services, which the generator writes in the same pass.
+# policy/qemu-image.secpol is the whole policy the test ran under, for the
+# mkqnximage QEMU image: mkqnximage --secpol=secure --policy=policy/qemu-image.secpol
 # docs/CSPD.md, "Under a security policy", has the steps, and
 # cspd/test/secpol-test.sh checks the result on the target.
 #

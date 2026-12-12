@@ -4,6 +4,8 @@
  *
  *   -t bus            cspd, the QNX resource manager (this project)
  *   -t zmq            libcsp's ZeroMQ hub interface, through zmqproxy
+ *   -t zmqipc         the same over local (ipc://) sockets instead of TCP:
+ *                     zmqproxy -s ipc:///tmp/cspbench-in -p ipc:///tmp/cspbench-out
  *   -t udp:LP:RP      libcsp's UDP interface on 127.0.0.1 (two nodes only)
  *
  * The same program, the same libcsp and the same CSP calls are used for all
@@ -316,6 +318,8 @@ int main(int argc, char * argv[]) {
 #ifdef __QNX__
 		ret = csp_qnxbus_open_and_add_interface(NULL, (uint16_t)addr, "bench", &iface);
 #endif
+	} else if (strcmp(transport, "zmqipc") == 0) {
+		ret = csp_zmqhub_init_w_endpoints((uint16_t)addr, "ipc:///tmp/cspbench-in", "ipc:///tmp/cspbench-out", 0, &iface);
 	} else if (strcmp(transport, "zmq") == 0) {
 #ifdef BENCH_HAVE_ZMQ
 		ret = csp_zmqhub_init((uint16_t)addr, "localhost", 0, &iface);

@@ -6,7 +6,7 @@
 #   scripts/build-deps.sh <stage-dir> [arch ...]      arch: x86_64 aarch64le
 #
 # check and libyaml use the recipes from https://github.com/qnx-ports/build-files.
-# The libzmq recipe there links libbsd, which QNX 8.0 no longer has, so libzmq
+# libzmq's own QNX recipe (build_qnx) links libbsd, which QNX 8.0 does not have, so libzmq
 # is built directly with CMake.
 set -euo pipefail
 

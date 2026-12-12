@@ -1,0 +1,48 @@
+Kernel trace of cspd while two priority 30 nodes exchange frames through it.
+cspd was started at priority 10. Everything pinned to CPU 0. QNX 8.0 under QEMU.
+Recorded with: tracelogger -w -n 4      Printed with: traceprinter
+
+$ cat trace-pids.txt     (pidin, just before the trace: pid, name, priority of each thread)
+53555229 cspd                10r
+53555229 cspd                30r
+53567518 cspbench            30r
+53587999 cspbench            30r
+
+$ bench/trace-summary.py csp-trace.txt 53555229
+cspd's dispatch thread was scheduled 110 times, at priority: 30 (110 times)
+CPU time it held each time, microseconds: median 2.38, p99 29.73, max 73.06
+
+One frame passing through, from the trace. 53567518 and 53587999 are the two nodes.
+A node sends (MSG_SENDV), the kernel runs cspd at the sender priority (THRUNNING ... priority:30,
+info->priority:30), cspd goes back to waiting (THRECEIVE) and the other node runs.
+
+t:0x15d4e1d48440 CPU:00 KER_CALL        :MSG_SENDV/11      
+                      coid:0x00000003
+                    sparts:1
+                    rparts:1
+                    msg[0]:"" (0x00000101 0x00000106 0x00000000)
+t:0x15d4e1d4859a CPU:00 COMM            :SND_MESSAGE        rcvid:0x00010001 pid:53555229
+t:0x15d4e1d487dc CPU:00 THREAD          :THREPLY            pid:53567518 tid:2 priority:30 policy:2
+t:0x15d4e1d488a0 CPU:00 THREAD          :THRUNNING          pid:53555229 tid:1 priority:30 policy:2
+t:0x15d4e1d48bf4 CPU:00 COMM            :REC_MESSAGE        rcvid:0x00010001 pid:53555229
+t:0x15d4e1d48ce8 CPU:00 KER_EXIT        :MSG_RECEIVEV/14   
+                     rcvid:0x00010001
+                   rmsg[0]:"" (0x00000101 0x00000106 0x00000000)
+                  info->nd:0
+               info->srcnd:0
+                 info->pid:53567518
+                 info->tid:2
+                info->chid:1
+               info->scoid:65537
+                info->coid:3
+              info->msglen:16
+           info->srcmsglen:16
+           info->dstmsglen:262
+            info->priority:30
+               info->flags:4096
+            info->reserved:0
+t:0x15d4e1d49354 CPU:00 KER_CALL        :MSG_RECEIVEV/14   
+                      chid:0x00000001
+                    rparts:1
+t:0x15d4e1d495b2 CPU:00 THREAD          :THRECEIVE          pid:53555229 tid:1 priority:30 policy:2
+t:0x15d4e1d4970a CPU:00 THREAD          :THRUNNING          pid:53587999 tid:1 priority:30 policy:2

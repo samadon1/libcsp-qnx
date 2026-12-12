@@ -12,6 +12,7 @@
 #
 # 1.  quiet machine, four payload sizes
 # 1b. the same on one CPU (the baseline for 2 and 3)
+# 1c. the ZeroMQ hub tuned: ipc sockets, broker at the nodes' priority (PARTS=1c)
 # 2.  one CPU, kept busy by work of middling priority, the two nodes above it
 # 3.  one CPU, three low priority nodes flooding a fourth
 # 4.  cspd with routing on the receive thread (csp_qnxbus_route_inline)
@@ -19,7 +20,7 @@
 # 5b. the hub again with the flood held to a fixed rate (PARTS=5b, FLOOD_RATE=n)
 #
 # PARTS="4 5" ./run-bench.sh ... runs only those parts.
-# PARTS=demo ./run-bench.sh     is a half minute version of part 2.
+# PARTS=demo ./run-bench.sh     is a 15 second version of part 2.
 
 cd "$(dirname "$0")" || exit 2
 N=${1:-100000}
@@ -45,6 +46,9 @@ transport_up() { # <bus|zmq|udp> [priority of the broker]
 			sudo -n on -p 10 $PIN ./cspd -U "$ID" > cspd.log 2>&1 &
 			for _ in 1 2 3 4 5 6 7 8 9 10; do [ -e /dev/csp/bus ] && break; sleep 0.2; done ;;
 		zmq) on -p "${2:-10}" $PIN ./zmqproxy > /dev/null 2>&1 &
+			sleep 0.5 ;;
+		zmqipc) rm -f /tmp/cspbench-in /tmp/cspbench-out
+			on -p "${2:-10}" $PIN ./zmqproxy -s ipc:///tmp/cspbench-in -p ipc:///tmp/cspbench-out > /dev/null 2>&1 &
 			sleep 0.5 ;;
 	esac
 }
@@ -77,7 +81,11 @@ pair() {
 quiet
 [ -f "$CSV" ] || echo "label,bytes,samples,lost,min_us,p50_us,p90_us,p99_us,p999_us,max_us,mean_us,roundtrips_per_s" >> "$CSV"
 uname -a
-echo "$N round trips per line in part 1, a fifth of that in parts 2 and 3. Times in microseconds."
+if want demo; then
+	echo "2000 round trips per line. Times in microseconds."
+else
+	echo "$N round trips per line in part 1, a fifth of that in parts 2 and 3. Times in microseconds."
+fi
 echo
 
 SHORT=$((N / 5))
@@ -116,7 +124,7 @@ echo
 fi
 
 if want demo; then
-# The heart of part 2 in under half a minute, for showing to people.
+# The heart of part 2 in about 15 seconds, for showing to people.
 PIN="-C 0"
 echo "== one CPU, busy at priority 20, both nodes at priority 30"
 HOG=1
@@ -125,6 +133,17 @@ for t in bus zmq udp; do
 	quiet
 done
 HOG=""
+echo
+fi
+
+if want 1c; then
+echo "== 1c. the hub given its best chance: local sockets instead of TCP, and the broker raised to the nodes' priority"
+PIN=""
+pair zmqipc "zmq ipc quiet" 0 "$SHORT" 64; quiet
+PIN="-C 0"
+pair zmqipc "zmq ipc one CPU" 0 "$SHORT" 64; quiet
+HOG=1 pair zmqipc "zmq ipc busy, proxy at 30" 30 "$SHORT" 64 30; quiet
+PIN=""
 echo
 fi
 

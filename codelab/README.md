@@ -1,6 +1,6 @@
 # Codelab: a message bus in a QNX resource manager
 
-**What you will build:** `/dev/mbus`, a device where `cat /dev/mbus` waits for messages and `echo hello > /dev/mbus` sends one to everybody waiting. About 150 lines of C.
+**What you will build:** `/dev/mbus`, a device where `cat /dev/mbus` waits for messages and `echo hello > /dev/mbus` sends one to everybody waiting. About 140 lines of C.
 
 **What you will learn:** the four things that make a QNX resource manager more than a file:
 
@@ -20,12 +20,13 @@ The output shown below comes from running these programs on QNX 8.0.0 x86_64 (th
 You need:
 
 - QNX SDP 8.0 on a Linux host. It is free for non-commercial use through [QNX Everywhere](https://www.qnx.com/getqnx).
-- A QNX 8.0 target you can reach with `ssh`. The QEMU quick start image is fine. The examples use the user `qnxuser`, who has `sudo` on that image.
+- A QNX 8.0 target you can reach with `ssh`. The QEMU quick start image is fine; "Run on a target" in the top level README says how to start it. The examples use the user `qnxuser`, who has `sudo` on that image.
 
 Build all four programs on the host and copy them over:
 
 ```sh
 source ~/qnx800/qnxsdp-env.sh
+cd codelab
 ./build.sh                         # or: ./build.sh aarch64le
 scp step1 step2 step3 mbus qnxuser@<target-ip>:
 ```
@@ -246,7 +247,7 @@ $ pidin -p cat
 
 **Still there. Even after `kill -9`.**
 
-This is not a kernel bug. It is a promise the kernel keeps for servers. A server may be halfway through an operation for that client, so the kernel does not tear the client away. It sends the server a small notice, an *unblock pulse*, that says "your client wants out", and then waits for the server to reply. Our server has no handler for that notice. So the client waits forever, or until the server exits.
+This is not a kernel bug. It is a promise the kernel keeps for servers. A server may be halfway through an operation for that client, so the kernel does not tear the client away. It sends the server a small notice, an *unblock pulse*, that says "your client wants out", and then waits for the server to reply. The default handler knows nothing about the readers we parked, so nobody replies. So the client waits forever, or until the server exits.
 
 Stop the server (Ctrl-C). The `cat` finally dies.
 
@@ -274,6 +275,8 @@ static int io_unblock(resmgr_context_t * ctp, io_pulse_t * msg, iofunc_ocb_t * o
 
 	for (int i = 0; i < MAX_WAITERS; i++) {
 		if (waiters[i].rcvid != 0 && waiters[i].scoid == ctp->info.scoid && waiters[i].coid == ctp->info.coid) {
+			printf("mbus: pid %d interrupted while waiting, releasing it\n", (int)waiters[i].pid);
+			fflush(stdout);
 			MsgError(waiters[i].rcvid, EINTR);   /* its read() returns -1, errno EINTR */
 			waiters[i].rcvid = 0;
 		}
@@ -337,7 +340,7 @@ Read it line by line. One write woke two readers. Each `echo` is an open, a writ
 
 ## What you have, and what it is missing
 
-In 150 lines you have a server that is found by name, knows each sender's identity, blocks readers at no cost, releases them when asked, and is told when they die. Those are the parts that are hard to get right over sockets.
+In about 140 lines you have a server that is found by name, knows each sender's identity, blocks readers at no cost, releases them when asked, and is told when they die. Those are the parts that are hard to get right over sockets.
 
 It is still a toy:
 

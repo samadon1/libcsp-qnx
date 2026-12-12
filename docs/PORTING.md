@@ -8,7 +8,7 @@ All of it was found by building with `qcc` from QNX SDP 8.0 and running on QNX 8
 
 Upstream's `CMakeLists.txt` accepts Linux, Cygwin, and the bare metal systems FreeRTOS and Zephyr. With `CMAKE_SYSTEM_NAME` set to `QNX` no architecture layer was selected and nothing useful was built.
 
-Fix: treat QNX as a POSIX system and give it its own directory, `src/arch/qnx`, which reuses the POSIX queue, semaphore, clock and time sources unchanged and replaces only the system hooks. (`patches/0001`, `qnx/arch/CMakeLists.txt`)
+Fix: treat QNX as a POSIX system and give it its own directory, `src/arch/qnx`, which reuses the POSIX queue, semaphore, clock and time sources unchanged and replaces only the system hooks. The upstream pull request places the same file under `src/arch/posix` instead, to match how upstream handles Cygwin. (`patches/0001`, `qnx/arch/CMakeLists.txt`)
 
 ## 2. The host's libraries leaked into the cross build
 

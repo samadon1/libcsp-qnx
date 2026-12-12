@@ -83,4 +83,10 @@ zmq paced, pings critical   64 B  n 4000    lost 0     min   875.2  p50  1419.3 
       flood from node 20: 14232 frames handed to the transport in 7.1 s, 2000 a second
       flood from node 21: 14214 frames handed to the transport in 7.1 s, 2000 a second
 
+(part 1c was added later still and run on its own)
+== 1c. the hub given its best chance: local sockets instead of TCP, and the broker raised to the nodes' priority
+zmq ipc quiet            64 B  n 20000   lost 0     min   479.6  p50  1345.1  p90  1825.9  p99  2332.8  p99.9   2805.1  max    3318.4  mean  1378.2 us      725 rt/s
+zmq ipc one CPU          64 B  n 20000   lost 0     min   475.5  p50   701.8  p90   781.0  p99   939.8  p99.9   1676.4  max   10575.9  mean   675.5 us     1478 rt/s
+zmq ipc busy, proxy at 30   64 B  n 20000   lost 0     min  1572.4  p50  3637.5  p90  4573.7  p99  5476.2  p99.9   6320.9  max    7310.8  mean  3685.7 us      271 rt/s
+
 libcsp ZeroMQ interface message "Failed to get csp_buffer", removed from this log: 105853 lines in the main run, 164997 in part 5b

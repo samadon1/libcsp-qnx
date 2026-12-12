@@ -6,7 +6,7 @@ Stock libcsp gives several processes on one machine two ways to talk: its ZeroMQ
 
 ## Method
 
-`bench/cspbench.c` runs as two processes. One echoes. The other sends a request with `csp_sendto()`, waits for the reply with `csp_recvfrom()` and records the time for the round trip with `CLOCK_MONOTONIC`. After 500 warm up round trips, every sample is kept, sorted, and reported as minimum, median (p50), p90, p99, p99.9 and maximum. A round trip with no reply in 200 ms counts as unanswered, and the tool says how many of those replies turned up later, so that late and never are not confused. Times are reported for the answered ones only. Round trips a second counts answered ones. Flooding nodes print how many frames they handed to the transport, since that is not the same for every transport.
+`bench/cspbench.c` runs as two processes. One echoes. The other sends a request with `csp_sendto()`, waits for the reply with `csp_recvfrom()` and records the time for the round trip with `CLOCK_MONOTONIC`. After 500 warm up round trips (50 in part 5), every sample is kept, sorted, and reported as minimum, median (p50), p90, p99, p99.9 and maximum. A round trip with no reply in 200 ms counts as unanswered, and the tool says how many of those replies turned up later, so that late and never are not confused. Times are reported for the answered ones only. Round trips a second counts answered ones. Flooding nodes print how many frames they handed to the transport, since that is not the same for every transport.
 
 `bench/run-bench.sh` runs the parts below on the target. Brokers (`cspd`, `zmqproxy`) are started at the normal priority, 10, as on a system nobody has tuned. Parts that need contention pin every process involved to CPU 0 with `on -C 0`, so the result does not depend on how many spare CPUs the emulator has.
 
@@ -14,7 +14,7 @@ Stock libcsp gives several processes on one machine two ways to talk: its ZeroMQ
 - `udp`: libcsp's `csp_if_udp` between two ports on 127.0.0.1.
 - `bus`: `cspd` and `csp_if_qnxbus`.
 
-Raw output: `results/qnx-x86_64/bench/bench.log` and `bench.csv`, from one run of the script. Part 5b was added afterwards and run on its own. libcsp's ZeroMQ interface prints a line each time it has no buffer for an arriving frame; those lines are taken out of the log and counted at its end.
+Raw output: `results/qnx-x86_64/bench/bench.log` and `bench.csv`, from one run of the script. Parts 1c and 5b were added afterwards and run on their own. libcsp's ZeroMQ interface prints a line each time it has no buffer for an arriving frame; those lines are taken out of the log and counted at its end.
 
 ## 1. Quiet machine
 
@@ -48,6 +48,18 @@ The gap between `cspd`'s minimum (20) and its median (165) is the emulator wakin
 
 A round trip through `cspd` is four kernel message passes and two trips through each node's CSP stack, and the median is 21 microseconds.
 
+### 1c. The hub given its best chance
+
+The rows above are the hub as libcsp ships it. Two things an integrator could change without touching code: use ZeroMQ's local sockets (`ipc://`) instead of TCP, and raise the broker to the priority of the nodes. 20,000 round trips, 64 bytes.
+
+| | Hub as shipped | Hub over `ipc://` | cspd |
+|---|---|---|---|
+| Quiet, 4 CPUs, p50 | 1,607 | 1,345 | 162 |
+| One CPU, p50 | 1,522 | 702 | 21.0 |
+| One CPU busy at priority 20, broker raised to 30 by hand, p50 | 3,918 | 3,638 | 20.8 (not raised) |
+
+Local sockets halve the hub's time on one CPU. `cspd` is still 8 times quicker on the quiet machine and over 30 times on one CPU. Deeper ZeroMQ tuning (socket options, I/O threads) was not tried.
+
 ## 2. The CPU is busy with something of middling importance
 
 One CPU. A process at priority 20 uses all of it. The two nodes run at priority 30, so by rights they should not notice. 20,000 round trips, 64 bytes.
@@ -61,7 +73,7 @@ One CPU. A process at priority 20 uses all of it. The two nodes run at priority 
 
 This is priority inversion. The hub's broker is a process with its own priority. Started normally it sits below the priority 20 work and never runs, so two priority 30 nodes cannot exchange a single frame. Someone has to know to raise the broker, and then it runs at that priority for every sender, urgent or not.
 
-`cspd` was started at priority 10 too. It needs no tuning because of how QNX message passing works: while a server handles a message it runs at the sender's priority. The system shows it happening (`results/qnx-x86_64/bench/inherit.txt`):
+`cspd` was started at priority 10 too. It needs no tuning because of how QNX message passing works: while a server handles a message it runs at the sender's priority. The system shows it happening (`results/qnx-x86_64/bench/inherit.txt`, a `pidin` listing taken by hand before and during a run; thread 1 is shown, thread 2 only waits for signals):
 
 ```
 $ pidin -p cspd -F "%N %I %p %J"     (idle, as started: priority 10)
@@ -70,6 +82,8 @@ cspd               17563679-01  10r RECEIVE
 $ pidin -p cspd -F "%N %I %p %J"     (while two priority 30 nodes exchange frames through it)
 cspd               17563679-01  30r RUNNING
 ```
+
+The kernel's own trace says the same (`results/qnx-x86_64/bench/trace.txt`, recorded with `tracelogger`, summarised by `bench/trace-summary.py`). During the trace `cspd`'s dispatch thread was scheduled 110 times, every time at priority 30, never at the 10 it was started with. It held the CPU for a median of 2.4 microseconds each time: that is the router's whole share of carrying a frame.
 
 The numbers for `cspd` are the same as on the quiet CPU in part 1b.
 
@@ -116,12 +130,12 @@ Not pinned. Three nodes flood the echo node itself with low priority frames, fas
 
 The two `cspd` rows are the same test with one header field changed. With the flood's own priority the pings are dropped with the rest, and none of the unanswered ones turned up late. Marked critical, every one is delivered: `cspd`'s queue for each node is ordered by CSP priority, and when it is full an urgent frame pushes out the least urgent one. One critical round trip took 11 ms; the rest were under 1 ms.
 
-The flood is not the same load on both transports when left alone. A `write()` to `cspd` returns when `cspd` has taken the frame, which holds a flooder to what the router can switch. A send to the hub returns at once. Part 5b therefore runs the hub again with each flooder held to 25,000 frames a second, the rate `cspd` carried. The result is the same: nothing gets through at either priority, and the hub's nodes report having no buffer for an arriving frame tens of thousands of times. At 2,000 frames a second, a load the hub can carry, everything gets through, and the priority field makes no difference in either case, because nothing in the hub reads it.
+The flood is not the same load on both transports when left alone. A `write()` to `cspd` returns when `cspd` has taken the frame, which holds a flooder to what the router can switch. A send to the hub returns at once. Part 5b therefore runs the hub again with each flooder held to 25,000 frames a second, the rate `cspd` carried. The result is the same: nothing gets through at either priority, and the hub's nodes report having no buffer for an arriving frame more than a hundred thousand times. At 2,000 frames a second, a load the hub can carry, everything gets through, and the priority field makes no difference in either case, because nothing in the hub reads it.
 
 ## What is and is not claimed
 
 - These are emulator measurements on one machine. No claim is made about absolute latency on flight hardware.
-- The ZeroMQ numbers are for the stock broker and interface with default settings under QNX's network stack in this emulator. Tuning ZeroMQ, or running it on Linux, would improve part 1. It would not change parts 2, 3 and 5, which come from how a broker process is scheduled and from a first come first served queue.
+- The ZeroMQ numbers are for the stock broker and interface with default settings under QNX's network stack in this emulator, except in part 1c. Deeper tuning, or running it on Linux, would improve part 1 further. It would not change parts 2, 3 and 5, which come from how a broker process is scheduled and from a first come first served queue.
 - UDP was left out of parts 3 and 5 because libcsp's UDP interface joins exactly two nodes.
 - `cspd` protects traffic by priority only as far as its own queues. Inside a node, libcsp's queues are first come first served.
 

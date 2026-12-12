@@ -1,6 +1,6 @@
 # cspd design
 
-`cspd` puts the CSP bus behind a QNX resource manager. This note explains how it works, why it is built this way, and what it does that stock libcsp cannot.
+`cspd` puts the CSP bus behind a QNX resource manager. This note explains how it works, why it is built this way, and what it adds for processes sharing one QNX machine.
 
 ## The problem
 
@@ -73,7 +73,7 @@ If a client blocked in `read()` receives a signal, the kernel sends an unblock p
 
 ## Priority, end to end
 
-A CSP header carries a two bit priority. Stock libcsp writes it and reads it back, and its ZeroMQ proxy prints it. Nothing acts on it. Here two things do.
+A CSP header carries a two bit priority. Stock libcsp writes it and reads it back, and its ZeroMQ proxy prints it. Between processes on one machine nothing acts on it: the hub and libcsp's queues are first come first served. (On CAN the priority is part of the frame identifier, so the bus itself honours it.) Here two things do.
 
 **The kernel.** A QNX server thread takes on the priority of the client whose message it is handling. `cspd` switches a local frame inside the sender's `write()`, so a frame from a priority 30 thread is switched at priority 30, ahead of anything lower, with no configuration. A broker process on a socket runs at whatever priority it was started with, and if busier work sits between it and its clients the clients wait: see `docs/BENCHMARKS.md`, part 2, where the ZeroMQ hub delivers nothing at all.
 
@@ -103,11 +103,11 @@ While `cspd` is away the client library holds no descriptor at all, under a lock
 
 ## What cspd defends against
 
-libcsp's position, stated in its issue tracker, is that the network inside a satellite is trusted. `cspd` does not assume that. A payload computer running third party code, or a subsystem with a memory bug, is on the bus too.
+libcsp is designed for a bus where every node is trusted, which is a reasonable choice for a closed satellite network, and its maintainers have said so when asked (for example in [issue 949](https://github.com/libcsp/libcsp/issues/949)). `cspd` makes a different choice for a computer that also runs code its builder did not write. A payload computer running third party code, or a subsystem with a memory bug, is on the bus too.
 
 | A local process tries to | Stock libcsp node or ZeroMQ hub | cspd |
 |---|---|---|
-| send with another node's source address | accepted | `EPERM`, counted, logged |
+| send with another node's source address | accepted: a proxy cannot tell who sent a frame | `EPERM`, counted, logged |
 | take an address that is in use, or reserved for another user | no notion of ownership | `EADDRINUSE`, `EACCES` |
 | take every address on the bus | n/a | one per process (`EMLINK`) |
 | use an address through an inherited descriptor | n/a | `EPERM` |
@@ -155,7 +155,7 @@ cat /dev/secpolgenerate/policy > policy.txt         # on the target: everything 
 mkqnximage --type=qemu --secpol=secure --policy=policy.txt --build
 ```
 
-The one change by hand was to empty `cspd_t__run`. The generator grants what it sees a program ask for, and `cspd`'s own test of its ability lock is such a request. Under the generator `cspd` therefore logs `abilities NOT locked`, which is true there and nowhere else.
+`policy/qemu-image.secpol` is the whole file the test ran under. The one change by hand was to empty `cspd_t__run`. The generator grants what it sees a program ask for, and `cspd`'s own test of its ability lock is such a request. Under the generator `cspd` therefore logs `abilities NOT locked`, which is true there and nowhere else.
 
 The paths are registered with `secpol_resmgr_attach()`, so a policy can also set their owner and permissions. That part has not been tried.
 
