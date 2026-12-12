@@ -127,4 +127,5 @@ Through the hub the priority field makes no difference, because nothing reads it
 # build/qnx-x86_64/examples/zmqproxy, bench/run-bench.sh, and lib/ with libzmq.so.5
 ./run-bench.sh 50000              # everything, about 25 minutes
 PARTS="2 3" ./run-bench.sh 50000  # only those parts
+PARTS=demo ./run-bench.sh         # the heart of part 2 in about 15 seconds
 ```
