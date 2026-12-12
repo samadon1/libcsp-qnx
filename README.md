@@ -22,6 +22,7 @@ Tested on QNX 8.0.0 x86_64 (the QNX Everywhere quick start image under QEMU with
 
 | `cspd` router: 25 checks on the target | 25 passed, 0 failed | `results/qnx-x86_64/cspd-test.log` |
 | Linux ground station to processes behind `cspd` | every ping answered for the router and both nodes | `results/qnx-x86_64/cspd-ground.log` |
+| Demo: three subsystem processes, supervisor, Linux ground station, five faults | ran to the end, transcript saved | `results/qnx-x86_64/demo.log` |
 
 The Linux side of every interop test is upstream libcsp, unmodified.
 
@@ -33,7 +34,7 @@ Known limits:
 - **No CAN or raw Ethernet driver.** Upstream's drivers for those are Linux only (SocketCAN, `AF_PACKET`). The protocol layers above them are built, so a QNX driver only has to supply frames.
 - **The serial driver compiles but was not exercised.** The emulator had no second serial port wired up.
 - **`cspd` was not run under a loaded security policy.** It registers through `secpol_resmgr_attach()`, but the quick start image loads no policy, so that path behaved like a plain attach.
-- The demo described under Layout does not exist yet.
+- **The demo subsystems are simulated.** Their telemetry values are made up. The processes, the bus, the faults and the recovery are real.
 
 ## Build
 
@@ -129,6 +130,30 @@ Measured on the QEMU/KVM guest: a ping from one process to another through `cspd
 
 `docs/CSPD.md` describes the design.
 
+## Demo: a small satellite bus that survives its own faults
+
+`demo/` puts the pieces together. On QNX: `cspd`, a supervisor, and three subsystem processes (power, attitude control, payload). On Linux: `gs`, a ground station built on upstream libcsp with no changes, talking CSP over UDP.
+
+```sh
+./build.sh x86_64 && scripts/build-ground.sh
+demo/run-demo.sh qnxuser@<target-ip>
+```
+
+The script runs these steps and prints a transcript (a saved one is in `results/qnx-x86_64/demo.log`):
+
+1. Start the bus. `/dev/csp/nodes` lists three processes.
+2. The ground station scans and finds the router and all three subsystems by name.
+3. Telemetry is read and commands are sent to each subsystem.
+4. **The ground sends the payload a command that makes it dereference a null pointer.** The payload stops answering. Power and attitude control keep answering without a gap. The supervisor restarts the payload and it rejoins with the same address.
+5. **`kill -9` on the power subsystem**, using the pid that `/dev/csp/nodes` reports. Same result.
+6. **A process claims address 20 and sends a frame marked as coming from 17.** `cspd` refuses it and logs it.
+7. **The router is killed and restarted** under the running subsystems. They rejoin on their own.
+8. With the supervisor's restart delay set to zero, the ground station measures how long a crashed subsystem is away.
+
+From step 8 on the QEMU/KVM guest: the payload answered the ground again 82 to 103 ms after the crash command was sent, measured from Linux with pings every 20 ms. The system log on the target shows the new process attached 8 ms after the old one was detached. These are emulator numbers.
+
+`demo/README.md` has the same demo as commands to type by hand in two terminals.
+
 ## How this uses QNX
 
 | QNX specific piece | Where |
@@ -160,7 +185,7 @@ This repository holds only the porting work. Upstream libcsp is fetched at the c
 | `docs/` | Porting notes |
 | `results/` | Test logs captured on the target, and the Linux baseline |
 | `cspd/` | The CSP router as a QNX resource manager, its client interface, test tools |
-| `demo/` | Planned: a small bus demo |
+| `demo/` | Three simulated subsystems and a supervisor for QNX, a ground station for Linux, a scripted run |
 
 ## Upstream
 

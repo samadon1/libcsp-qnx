@@ -34,3 +34,6 @@ target_link_libraries(cspnode PRIVATE csp_qnxbus)
 add_executable(busprobe tools/busprobe.c)
 target_include_directories(busprobe PRIVATE include)
 target_link_libraries(busprobe PRIVATE csp)
+
+# The demo subsystems that run on this bus
+add_subdirectory(../demo demo)
