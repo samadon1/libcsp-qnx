@@ -16,6 +16,7 @@
 # 3.  one CPU, three low priority nodes flooding a fourth
 # 4.  cspd with routing on the receive thread (csp_qnxbus_route_inline)
 # 5.  the measured node itself flooded with low priority frames
+# 5b. the hub again with the flood held to a fixed rate (PARTS=5b, FLOOD_RATE=n)
 #
 # PARTS="4 5" ./run-bench.sh ... runs only those parts.
 # PARTS=demo ./run-bench.sh     is a half minute version of part 2.
@@ -29,7 +30,14 @@ export LD_LIBRARY_PATH=$PWD/lib
 ID="$(id -u):$(id -g)"
 PIN=""   # "-C 0" in parts 2 and 3
 
-quiet() { slay -f cspbench zmqproxy cspd > /dev/null 2>&1; sudo -n slay -f cspd > /dev/null 2>&1; sleep 0.4; }
+# What the flooding nodes managed, and how often the flooded node had no buffer.
+floods() {
+	grep -h "flood from" flood.*.out
+	n=$(cat flood.*.out echo.out 2> /dev/null | grep -c "Failed to get csp_buffer")
+	[ "$n" -gt 0 ] && echo "      the flooded node had no buffer for an arriving frame $n times"
+	rm -f flood.*.out echo.out
+}
+quiet() { slay -f cspbench zmqproxy cspd > /dev/null 2>&1; sudo -n slay -f cspd > /dev/null 2>&1; sleep 0.6; }
 # shellcheck disable=SC2086
 transport_up() { # <bus|zmq|udp> [priority of the broker]
 	case $1 in
@@ -126,12 +134,12 @@ echo "== 3. one CPU, three nodes at priority 9 flooding a fourth, both measured 
 for t in bus zmq; do
 	transport_up $t
 	on $PIN ./cspbench -t $t -a 22 -P 10 echo > /dev/null 2>&1 &
-	for a in 19 20 21; do on $PIN ./cspbench -t $t -a $a -P 9 -d 22 -s 200 -T 300 flood > /dev/null 2>&1 & done
+	for a in 19 20 21; do on $PIN ./cspbench -t $t -a $a -P 9 -d 22 -s 200 -T 300 flood > /dev/null 2> flood.$a.out & done
 	sleep 0.5
 	on $PIN ./cspbench -t $t -a 18 -P 30 echo > /dev/null 2>&1 &
 	sleep 0.6
 	on -p 30 $PIN ./cspbench -t $t -a 17 -P 30 -d 18 -n "$SHORT" -s 64 -l "$t flooded" -o "$CSV" ping
-	quiet
+	quiet; floods
 done
 echo
 fi
@@ -149,21 +157,30 @@ done
 echo
 fi
 
-if want 5; then
+if want 5 || want 5b; then
 PIN=""
 FEW=$((N / 25))
-echo "== 5. the echo node itself flooded with low priority frames by three nodes"
+RATE=""
+LIST="bus zmq"
+if want 5b; then
+	# The hub again, with the flood held to what cspd let through in part 5.
+	RATE="-r ${FLOOD_RATE:-25000}"
+	LIST="zmq"
+	echo "== 5b. the same through the hub, each flooding node held to ${FLOOD_RATE:-25000} frames a second"
+else
+	echo "== 5. the echo node itself flooded with low priority frames by three nodes"
+fi
 echo "      (a lost round trip costs the 200 ms timeout, so fewer samples: $FEW)"
-for t in bus zmq; do
+for t in $LIST; do
 	for c in 3 0; do
 		transport_up $t
-		./cspbench -t $t -a 18 echo > /dev/null 2>&1 &
+		./cspbench -t $t -a 18 echo > echo.out 2>&1 &
 		sleep 0.6
-		for a in 19 20 21; do ./cspbench -t $t -a $a -c 3 -d 18 -s 200 -T 300 flood > /dev/null 2>&1 & done
+		for a in 19 20 21; do ./cspbench -t $t -a $a -c 3 -d 18 -s 200 -T 300 $RATE flood > /dev/null 2> flood.$a.out & done
 		sleep 1
-		if [ $c = 0 ]; then label="$t, pings critical"; else label="$t, pings low like the flood"; fi
+		if [ $c = 0 ]; then label="$t${RATE:+ paced}, pings critical"; else label="$t${RATE:+ paced}, pings low like the flood"; fi
 		./cspbench -t $t -a 17 -c $c -d 18 -n "$FEW" -w 50 -s 64 -l "$label" -o "$CSV" ping
-		quiet
+		quiet; floods
 	done
 done
 fi

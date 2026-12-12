@@ -72,9 +72,12 @@ int csp_qnxbus_open_and_add_interface(const char * path, uint16_t addr, const ch
  * thread switch per frame. A node whose only interface is this one does not
  * need it: with this enabled, do not start a router thread at all.
  *
- * Do not enable it together with a router thread or other interfaces, and
- * note that frames a node sends to its own address then wait for the next
- * frame from the bus.
+ * It is for nodes that use connectionless CSP only. libcsp's routing step is
+ * also what runs its RDP timers, so with this enabled retransmissions and
+ * connection timeouts happen only when a frame arrives. Do not enable it
+ * together with a router thread or other interfaces, and do not send to the
+ * loopback address (0): each such frame leaves one bus frame waiting for
+ * the next arrival.
  *
  * @return #CSP_ERR_NONE, or #CSP_ERR_INVAL for another kind of interface
  */

@@ -50,6 +50,7 @@ struct cspd_ocb;
 #include <sys/iofunc.h>
 #include <sys/dispatch.h>
 #include <sys/neutrino.h>
+#include <sys/procmgr.h>
 #include <sys/resmgr.h>
 #include <sys/slog2.h>
 #include <sys/stat.h>
@@ -93,6 +94,9 @@ typedef struct {
 	uint32_t frame_seq[QUEUE_LEN];
 	uint32_t seq;
 	unsigned int count;
+
+	bool fifo;              /* a tap: keep bus order, ignore priority */
+	uint8_t ceiling;        /* most urgent priority it may send with, 0 for any */
 
 	/* Clients waiting in poll() or select() */
 	iofunc_notify_t notify[3];
@@ -143,6 +147,14 @@ static struct {
 } rules[MAX_RULES];
 static unsigned int rule_count;
 static uint32_t stat_filtered;
+
+/* The most urgent CSP priority an address may send with, from -C. */
+static struct {
+	uint16_t addr;
+	uint8_t prio;
+} ceilings[MAX_NODES];
+static unsigned int ceiling_count;
+static uint32_t stat_lowered;
 
 static bool rule_denies(uint16_t src, uint16_t dst, uint8_t port) {
 	for (unsigned int i = 0; i < rule_count; i++) {
@@ -255,7 +267,7 @@ static void node_deliver(node_t * node, const uint8_t * frame, size_t len) {
 
 	/* The two top bits of a CSP header are the priority, in both header
 	 * versions. 0 is the most urgent. */
-	uint8_t prio = frame[0] >> 6;
+	uint8_t prio = node->fifo ? 0 : frame[0] >> 6;
 	int slot = -1;
 
 	if (node->count == QUEUE_LEN) {
@@ -327,11 +339,11 @@ static bool bus_deliver(csp_packet_t * packet, const node_t * except) {
 
 	bool delivered = false;
 
-	tap_copy(packet->frame_begin, packet->frame_length);
-
 	if (csp_id_is_broadcast(packet->id.dst, &bus_iface)) {
 		for (int i = 0; i < MAX_NODES; i++) {
-			if (nodes[i].used && &nodes[i] != except) {
+			/* A rule against one receiver holds for broadcasts too. */
+			if (nodes[i].used && &nodes[i] != except &&
+				!rule_denies(packet->id.src, nodes[i].addr, packet->id.dport)) {
 				node_deliver(&nodes[i], packet->frame_begin, packet->frame_length);
 			}
 		}
@@ -359,8 +371,11 @@ static int bus_nexthop(csp_iface_t * iface, uint16_t via, csp_packet_t * packet,
 	pthread_mutex_lock(&nodes_lock);
 	if (rule_denies(packet->id.src, packet->id.dst, packet->id.dport)) {
 		stat_filtered++;
-	} else if (!bus_deliver(packet, NULL)) {
-		stat_noroute++;
+	} else {
+		tap_copy(packet->frame_begin, packet->frame_length);
+		if (!bus_deliver(packet, NULL)) {
+			stat_noroute++;
+		}
 	}
 	pthread_mutex_unlock(&nodes_lock);
 
@@ -408,8 +423,8 @@ static size_t text_stats(char * out, size_t max) {
 	}
 	n += snprintf(out + n, max - n, "service requests refused %u, log lines held back %u\n", stat_denied,
 				  stat_unlogged);
-	n += snprintf(out + n, max - n, "tap readers %u, frames pushed out by more urgent ones %u, refused by a rule %u\n\n",
-				  tap_readers, stat_pushed, stat_filtered);
+	n += snprintf(out + n, max - n, "tap readers %u, frames pushed out by more urgent ones %u, refused by a rule %u, priority lowered %u\n\n",
+				  tap_readers, stat_pushed, stat_filtered, stat_lowered);
 	pthread_mutex_unlock(&nodes_lock);
 	n += snprintf(out + n, max - n, "%-8s %-9s %-9s %-9s %-8s %-8s %-7s %-10s %s\n",
 				  "IFACE", "ADDR", "TX", "RX", "TXERR", "RXERR", "DROP", "TXBYTES", "RXBYTES");
@@ -442,25 +457,34 @@ static struct cspd_ocb * ocb_calloc(resmgr_context_t * ctp, struct cspd_attr * a
 		ocb->is_text = true;
 		text_open++;
 	}
-	if (attr->kind == DEV_TAP) {
-		pthread_mutex_lock(&nodes_lock);
-		for (int i = 0; i < MAX_TAPS && ocb->node == NULL; i++) {
-			if (!taps[i].used) {
-				memset(&taps[i], 0, sizeof(taps[i]));
-				IOFUNC_NOTIFY_INIT(taps[i].notify);
-				taps[i].used = true;
-				taps[i].pid = ctp->info.pid;
-				ocb->node = &taps[i];
-			}
-		}
-		pthread_mutex_unlock(&nodes_lock);
-		if (ocb->node == NULL) {
-			free(ocb);
-			errno = EBUSY;
-			return NULL;
+	(void)ctp;
+	return ocb;
+}
+
+/* A reader of the tap gets its queue at its first read() or poll(), not at
+ * open(): stat() and ls open the file too, and so can a process that is not
+ * allowed to read it. */
+static int tap_attach(resmgr_context_t * ctp, struct cspd_ocb * ocb) {
+
+	if (ocb->node != NULL) {
+		return EOK;
+	}
+	if ((ocb->hdr.ioflag & _IO_FLAG_RD) == 0) {
+		return EBADF;
+	}
+	pthread_mutex_lock(&nodes_lock);
+	for (int i = 0; i < MAX_TAPS && ocb->node == NULL; i++) {
+		if (!taps[i].used) {
+			memset(&taps[i], 0, sizeof(taps[i]));
+			IOFUNC_NOTIFY_INIT(taps[i].notify);
+			taps[i].used = true;
+			taps[i].fifo = true;
+			taps[i].pid = ctp->info.pid;
+			ocb->node = &taps[i];
 		}
 	}
-	return ocb;
+	pthread_mutex_unlock(&nodes_lock);
+	return ocb->node != NULL ? EOK : EBUSY;
 }
 
 static void ocb_free(struct cspd_ocb * ocb) {
@@ -501,6 +525,9 @@ static int io_read(resmgr_context_t * ctp, io_read_t * msg, struct cspd_ocb * oc
 	size_t want = _IO_READ_GET_NBYTES(msg);
 
 	if (ocb->hdr.attr->kind == DEV_TAP) {
+		if ((status = tap_attach(ctp, ocb)) != EOK) {
+			return status;
+		}
 		return node_read(ctp, ocb, ocb->node, want);
 	}
 
@@ -632,48 +659,59 @@ static int io_write(resmgr_context_t * ctp, io_write_t * msg, struct cspd_ocb * 
 		}
 		return EACCES;
 	}
-	node->from_node++;
-
 	uint16_t dst = scratch.id.dst;
 	bool is_broadcast = csp_id_is_broadcast(dst, &bus_iface);
 	bool on_bus = is_broadcast || csp_iflist_is_within_subnet(dst, &bus_iface);
-	bool local = false;
+	bool for_cspd = on_bus && !is_broadcast && dst == bus_iface.addr;
 
-	if (on_bus) {
-		csp_id_prepend(&scratch);
+	/* Everything that can refuse the frame comes first, so that a refused
+	 * frame leaves no trace: not on the tap, not in the counters. Only
+	 * this thread attaches and detaches nodes, so what node_find() says
+	 * here still holds below. */
+	if (on_bus && !is_broadcast && !for_cspd) {
 		pthread_mutex_lock(&nodes_lock);
-		local = bus_deliver(&scratch, node);
-		if (local) {
-			stat_switched++;
-		} else if (dst != bus_iface.addr) {
+		bool known = node_find(dst) != NULL;
+		if (!known) {
 			stat_noroute++;
 		}
 		pthread_mutex_unlock(&nodes_lock);
-
-		if (!local && dst != bus_iface.addr) {
+		if (!known) {
 			return EHOSTUNREACH;
 		}
 	}
 
-	if (!on_bus) {
-		csp_id_prepend(&scratch);
-		pthread_mutex_lock(&nodes_lock);
-		tap_copy(scratch.frame_begin, scratch.frame_length);
-		pthread_mutex_unlock(&nodes_lock);
-	}
-
-	if (!local || is_broadcast) {
-		/* For cspd itself or for somewhere off this machine: libcsp's
-		 * router takes it. Local nodes may not drain the pool the outside
-		 * links and cspd's own services live on. */
-		csp_packet_t * packet = csp_buffer_remaining() > ROUTER_RESERVE ? csp_buffer_get(0) : NULL;
-		if (packet == NULL) {
-			if (is_broadcast) {
-				_IO_SET_WRITE_NBYTES(ctp, len);
-				return _RESMGR_NPARTS(0);
-			}
+	/* For cspd itself or for somewhere off this machine, libcsp's router
+	 * takes the frame. Local nodes may not drain the pool the outside
+	 * links and cspd's own services live on. A broadcast still reaches
+	 * the local nodes when the pool is low. */
+	csp_packet_t * packet = NULL;
+	bool to_router = !on_bus || for_cspd ||
+					 (is_broadcast && !rule_denies(scratch.id.src, bus_iface.addr, scratch.id.dport));
+	if (to_router) {
+		packet = csp_buffer_remaining() > ROUTER_RESERVE ? csp_buffer_get(0) : NULL;
+		if (packet == NULL && !is_broadcast) {
 			return ENOBUFS;
 		}
+	}
+
+	/* A node cannot make its traffic more urgent than it is allowed to. The
+	 * frame still goes, at the node's ceiling. */
+	bool lowered = scratch.id.pri < node->ceiling;
+	if (lowered) {
+		scratch.id.pri = node->ceiling;
+	}
+
+	csp_id_prepend(&scratch);
+	pthread_mutex_lock(&nodes_lock);
+	stat_lowered += lowered;
+	tap_copy(scratch.frame_begin, scratch.frame_length);
+	if (on_bus && !for_cspd && bus_deliver(&scratch, node)) {
+		stat_switched++;
+	}
+	pthread_mutex_unlock(&nodes_lock);
+	node->from_node++;
+
+	if (packet != NULL) {
 		packet->id = scratch.id;
 		packet->length = scratch.length;
 		memcpy(packet->data, scratch.data, scratch.length);
@@ -779,6 +817,11 @@ static int io_devctl(resmgr_context_t * ctp, io_devctl_t * msg, struct cspd_ocb 
 						node->used = true;
 						node->addr = req.addr;
 						node->pid = ctp->info.pid;
+						for (unsigned int c = 0; c < ceiling_count; c++) {
+							if (ceilings[c].addr == req.addr) {
+								node->ceiling = ceilings[c].prio;
+							}
+						}
 						node->since = time(NULL);
 						node->tokens = rate_burst();
 						node->token_time = monotonic_ns();
@@ -835,6 +878,12 @@ static int io_unblock(resmgr_context_t * ctp, io_pulse_t * msg, struct cspd_ocb 
 /* poll() and select(): readable when a frame is waiting, always writable. */
 static int io_notify(resmgr_context_t * ctp, io_notify_t * msg, struct cspd_ocb * ocb) {
 
+	if (ocb->hdr.attr->kind == DEV_TAP) {
+		int status = tap_attach(ctp, ocb);
+		if (status != EOK) {
+			return status;
+		}
+	}
 	node_t * node = ocb->node;
 	if (node == NULL || ocb->is_text) {
 		return ENOTCONN;
@@ -859,6 +908,8 @@ static int io_close_dup(resmgr_context_t * ctp, io_close_t * msg, struct cspd_oc
 			node->reader = 0;
 			MsgError(rcvid, EBADF);
 		}
+		/* Wake this client's poll() before forgetting it asked. */
+		iofunc_notify_trigger_strict(ctp, node->notify, INT_MAX, IOFUNC_NOTIFY_INPUT);
 		iofunc_notify_remove(ctp, node->notify);
 		pthread_mutex_unlock(&nodes_lock);
 	}
@@ -876,15 +927,13 @@ static int io_close_ocb(resmgr_context_t * ctp, void * reserved, struct cspd_ocb
 			MsgError(node->reader, EBADF);
 			node->reader = 0;
 		}
-		iofunc_notify_trigger_strict(ctp, node->notify, INT_MAX, IOFUNC_NOTIFY_INPUT);
-		iofunc_notify_remove(ctp, node->notify);
+		iofunc_notify_remove(NULL, node->notify);
 		node->used = false;
 		pthread_mutex_unlock(&nodes_lock);
 		ocb->node = NULL;
 	} else if (node != NULL) {
 		pthread_mutex_lock(&nodes_lock);
-		iofunc_notify_trigger_strict(ctp, node->notify, INT_MAX, IOFUNC_NOTIFY_INPUT);
-		iofunc_notify_remove(ctp, node->notify);
+		iofunc_notify_remove(NULL, node->notify);
 		uint16_t addr = node->addr;
 		pid_t pid = node->pid;
 		char name[CSP_QNXBUS_NAME_MAX];
@@ -938,6 +987,14 @@ static void * task_services(void * param) {
 	while (1) {
 		csp_packet_t * packet = csp_recvfrom(&sock, 10000);
 		if (packet == NULL) {
+			continue;
+		}
+		if (rule_denies(packet->id.src, bus_iface.addr, packet->id.dport)) {
+			/* A rule naming cspd covers every address cspd answers on. */
+			pthread_mutex_lock(&nodes_lock);
+			stat_filtered++;
+			pthread_mutex_unlock(&nodes_lock);
+			csp_buffer_free(packet);
 			continue;
 		}
 		if (packet->id.dport == CSP_CMP &&
@@ -1017,6 +1074,7 @@ static void usage(void) {
 			"  -V version   CSP header version, 1 or 2 (default 2)\n"
 			"  -o addr:uid  only this user may claim this address (repeatable)\n"
 			"  -D s:d:p     refuse frames from address s to address d, port p; * for any (repeatable)\n"
+			"  -C a:prio    address a may send nothing more urgent than prio, 0 critical to 3 low (repeatable)\n"
 			"  -P count     addresses one process may hold (default 1)\n"
 			"  -R rate      frames per second one node may send, 0 for no limit (default 0)\n"
 			"  -p priority  fixed priority of the router threads (default: as started)\n"
@@ -1039,7 +1097,7 @@ int main(int argc, char * argv[]) {
 	csp_conf.model = "QNX CSP router";
 	csp_conf.revision = "0.2";
 
-	while ((opt = getopt(argc, argv, "a:m:u:l:r:g:n:d:U:M:T:V:o:D:P:R:p:vh")) != -1) {
+	while ((opt = getopt(argc, argv, "a:m:u:l:r:g:n:d:U:M:T:V:o:D:C:P:R:p:vh")) != -1) {
 		switch (opt) {
 			case 'a': bus_addr = number(optarg, 16383, 0, "bus address"); break;
 			case 'm': bus_mask = number(optarg, 14, 0, "bus network bits"); bus_mask_set = true; break;
@@ -1070,15 +1128,42 @@ int main(int argc, char * argv[]) {
 				owner_count++;
 				break;
 			}
-			case 'D': {
-				char field[3][8];
-				int value[3];
-				if (rule_count == MAX_RULES || sscanf(optarg, "%7[0-9*]:%7[0-9*]:%7[0-9*]", field[0], field[1], field[2]) != 3) {
-					fprintf(stderr, "cspd: -D wants src:dst:port, each a number or *\n");
+			case 'C': {
+				unsigned int addr, prio;
+				char extra;
+				if (sscanf(optarg, "%u:%u%c", &addr, &prio, &extra) != 2 || addr > 16383 || prio > 3 ||
+					ceiling_count == MAX_NODES) {
+					fprintf(stderr, "cspd: -C wants addr:prio, prio from 0 (critical) to 3 (low)\n");
 					return EXIT_FAILURE;
 				}
-				for (int i = 0; i < 3; i++) {
-					value[i] = field[i][0] == '*' ? -1 : atoi(field[i]);
+				ceilings[ceiling_count].addr = (uint16_t)addr;
+				ceilings[ceiling_count].prio = (uint8_t)prio;
+				ceiling_count++;
+				break;
+			}
+			case 'D': {
+				/* Strict: a rule with a typo in it would protect nothing. */
+				static const unsigned long limit[3] = {16383, 16383, 63};
+				int value[3];
+				const char * at = optarg;
+				bool good = rule_count < MAX_RULES;
+				for (int i = 0; i < 3 && good; i++) {
+					if (at[0] == '*') {
+						value[i] = -1;
+						at++;
+					} else {
+						char * end;
+						unsigned long v = strtoul(at, &end, 10);
+						good = end != at && at[0] >= '0' && at[0] <= '9' && v <= limit[i];
+						value[i] = (int)v;
+						at = end;
+					}
+					good = good && *at == (i < 2 ? ':' : '\0');
+					at++;
+				}
+				if (!good) {
+					fprintf(stderr, "cspd: -D wants src:dst:port, each a number or *, addresses to 16383, ports to 63\n");
+					return EXIT_FAILURE;
 				}
 				rules[rule_count].src = value[0];
 				rules[rule_count].dst = value[1];
@@ -1203,23 +1288,47 @@ int main(int argc, char * argv[]) {
 		}
 	}
 
-	/* The paths are registered. Root is not needed past this point. */
-	if (drop) {
-		if (setgroups(0, NULL) != 0 || setgid(gid) != 0 || setuid(uid) != 0) {
-			perror("cspd: cannot give up root");
-			return EXIT_FAILURE;
-		}
-		if (setuid(0) == 0 || getuid() == 0 || geteuid() == 0) {
-			fprintf(stderr, "cspd: still root after giving it up\n");
-			return EXIT_FAILURE;
-		}
+	/* The paths are registered. Nothing from here on needs privilege, so
+	 * give it all up, in each of the three forms QNX has it.
+	 *
+	 * 1. User. */
+	if (drop && (setgroups(0, NULL) != 0 || setgid(gid) != 0 || setuid(uid) != 0)) {
+		perror("cspd: cannot give up root");
+		return EXIT_FAILURE;
 	}
+	if (drop && (getuid() == 0 || geteuid() == 0)) {
+		fprintf(stderr, "cspd: still root after giving it up\n");
+		return EXIT_FAILURE;
+	}
+
+	/* 2. Security type. Under a security policy, privileges belong to the
+	 *    type, not to the user. Started as cspd_t, this moves to cspd_t__run,
+	 *    which the policy in policy/cspd.secpol gives nothing at all. With
+	 *    no policy loaded it does nothing. */
+	(void)secpol_transition_type(NULL, NULL, 0);
 
 	/* The services make cspd a CSP node of its own. */
 	start_thread(task_signals, 0);
 	start_thread(task_services, router_priority);
 	start_thread(task_router, router_priority);
 
+	/* 3. Abilities. Deny every one, for root and non-root alike, and lock
+	 *    that so it cannot be undone. A bug in cspd then has nothing to
+	 *    work with, whatever user or type it runs as. */
+	int able = procmgr_ability(0, PROCMGR_ADN_ROOT | PROCMGR_ADN_NONROOT | PROCMGR_AOP_DENY | PROCMGR_AOP_LOCK |
+									  PROCMGR_AID_EOL);
+	if (able != EOK) {
+		fprintf(stderr, "cspd: cannot give up abilities: %s\n", strerror(able));
+		return EXIT_FAILURE;
+	}
+	/* Proof that it took: a process with no abilities cannot create a
+	 * public channel. The policy generator is the one thing that lets it. */
+	int probe = ChannelCreate(0);
+	bool locked = probe == -1;
+	if (!locked) {
+		ChannelDestroy(probe);
+	}
+	event("abilities %s", locked ? "all denied and locked" : "NOT locked: something let cspd take one back");
 	event("started: bus %u/%u at %s, uid %d%s%s", bus_addr, bus_mask, dir, (int)getuid(),
 		  udp_host ? ", ground link UDP " : "", udp_host ? udp_host : "");
 

@@ -23,9 +23,10 @@ Tested on QNX 8.0.0 x86_64 (the QNX Everywhere quick start image under QEMU with
 | Linux client to QNX server, ZeroMQ | 32 of 32 pings, 32 packets | `results/qnx-x86_64/interop/zmq-*` |
 
 | `cspd` router: 26 checks on the target | 26 passed, 0 failed | `results/qnx-x86_64/cspd-test.log` |
-| `cspd` under attack: floods, 100,000 random operations, forged frames, memory and reboot requests | 38 passed, 0 failed, memory use unchanged | `results/qnx-x86_64/cspd-stress.log` |
-| Round trip between two processes, one CPU: `cspd`, UDP loopback, ZeroMQ hub | median 21 / 199 / 1,516 microseconds | `results/qnx-x86_64/bench/bench.log` |
-| The same with the CPU kept busy by lower priority work | `cspd` unchanged, UDP 390, ZeroMQ hub delivers nothing | `docs/BENCHMARKS.md` |
+| `cspd` under attack: floods, 100,000 random operations, forged frames, memory and reboot requests | 46 passed, 0 failed, memory use unchanged | `results/qnx-x86_64/cspd-stress.log` |
+| `cspd` on a target that enforces a QNX security policy: fake router refused, unlisted programs cannot connect, router holds no abilities | 10 passed, 0 failed | `results/qnx-x86_64/cspd-secpol.log` |
+| Round trip between two processes, one CPU: `cspd`, UDP loopback, ZeroMQ hub | median 21 / 195 / 1,522 microseconds | `results/qnx-x86_64/bench/bench.log` |
+| The same with the CPU kept busy by lower priority work | `cspd` unchanged, UDP 357, ZeroMQ hub delivers nothing | `docs/BENCHMARKS.md` |
 | Linux ground station to processes behind `cspd` | every ping answered for the router and both nodes | `results/qnx-x86_64/cspd-ground.log` |
 | Demo: three subsystem processes, supervisor, Linux ground station, five faults | ran to the end, transcript saved | `results/qnx-x86_64/demo.log` |
 
@@ -38,7 +39,7 @@ Known limits:
 - **aarch64le builds but has not been run.** There is no ARM QNX target in this setup. The library, unit tests and examples compile and link for it.
 - **No CAN or raw Ethernet driver.** Upstream's drivers for those are Linux only (SocketCAN, `AF_PACKET`). The protocol layers above them are built, so a QNX driver only has to supply frames.
 - **The serial driver compiles but was not exercised.** The emulator had no second serial port wired up.
-- **`cspd` was not run under a loaded security policy.** It registers through `secpol_resmgr_attach()`, but the quick start image loads no policy, so that path behaved like a plain attach.
+- **The security policy run used a second image.** The quick start image loads no policy. The policy test ran on an image built with `mkqnximage --secpol=secure` from a policy QNX's generator wrote; `policy/cspd.secpol` is the part of it that concerns `cspd`.
 - **The demo subsystems are simulated.** Their telemetry values are made up. The processes, the bus, the faults and the recovery are real.
 
 ## Build
@@ -109,8 +110,9 @@ What the QNX design gives that stock libcsp, with its ZeroMQ proxy, does not:
 - **A process cannot pretend to be another node.** The kernel tells `cspd` which process each message came from, so a frame whose source address is not the sender's own is refused with `EPERM` and logged. An address can be reserved for one user, and one process cannot take them all.
 - **A dead process leaves the bus at once.** However a process dies, the kernel closes its connection, `cspd` gets the close, and the address is free again. No timeouts, no heartbeats.
 - **Priority works, end to end.** While `cspd` switches a frame it runs at the sender's priority, by the kernel's own rule. Busy lower priority work cannot hold up an urgent frame, and no one has to tune the router. The same test stops the ZeroMQ hub dead. Queues are ordered by the CSP priority field, so a critical frame goes ahead of a flood of routine ones.
-- **It is fast.** A round trip between two processes takes 21 microseconds at the median on one emulated CPU, against 199 for UDP loopback and 1,516 for the ZeroMQ hub.
+- **It is fast.** A round trip between two processes takes 21 microseconds at the median on one emulated CPU, against 195 for UDP loopback and 1,522 for the ZeroMQ hub.
 - **The router cannot be turned against the system.** libcsp's stock service handler will read and write memory, change routes and reboot for anyone who can reach it. `cspd` answers ping, ident, counters and uptime, and nothing else. It needs root only to register `/dev/csp`, then drops to an ordinary user (`-U uid:gid`).
+- **It holds no privilege.** Once its paths are registered `cspd` gives up its user, its security type and every QNX ability, and locks that. Under a security policy only the router's type may register `/dev/csp`, and only the node and tap types may connect to it. The policy was written by QNX's generator and tested enforced.
 - **A firewall for the bus.** `-D 19:17:11` forbids the process at address 19 from sending to port 11 of address 17. It means something here because 19 cannot pretend to be anyone else.
 - **You can watch the bus without touching it.** `csptap` reads `/dev/csp/tap` and prints every frame. Who may do that is a file permission.
 - **Nodes survive a router restart.** They notice the bus is gone and rejoin with the same address when it is back.
@@ -128,7 +130,7 @@ cat /dev/csp/nodes
 ./cspnode -a 19 -p 17            # ping node 17 from a third process
 ```
 
-`scripts/test-cspd.sh qnxuser@<target-ip> x86_64 <linux-libcsp-build>` runs 26 checks of normal behaviour, including killing a node with `kill -9` and restarting the router under live nodes, then 38 checks that try to break it: floods, address grabbing, forged frames, inherited descriptors, 100,000 random operations, and the memory, route and reboot requests a stock libcsp node would obey.
+`scripts/test-cspd.sh qnxuser@<target-ip> x86_64 <linux-libcsp-build>` runs 26 checks of normal behaviour, including killing a node with `kill -9` and restarting the router under live nodes, then 46 checks that try to break it: floods, address grabbing, forged frames, inherited descriptors, 100,000 random operations, and the memory, route and reboot requests a stock libcsp node would obey.
 
 `docs/CSPD.md` describes the design and what it defends against. `docs/BENCHMARKS.md` has the measurements and how to repeat them.
 
@@ -173,6 +175,8 @@ From step 8 on the QEMU/KVM guest: the payload answered the ground again 82 to 1
 | `poll()` and `select()` through `iofunc_notify()` | `cspd/src/cspd.c` (`io_notify`, `node_deliver`) |
 | Send timeout with `TimerTimeout()`, so a stuck server cannot hang a client | `cspd/lib/csp_if_qnxbus.c` (`qnxbus_tx`) |
 | CPU pinning and priorities with `on -C`, `on -p` for the benchmark | `bench/run-bench.sh` |
+| Security policy: types for the router, nodes and tap, written by `secpolgenerate`, enforced, tested | `policy/cspd.secpol`, `cspd/test/secpol-test.sh` |
+| `secpol_transition_type()` and `procmgr_ability()` deny and lock: the router ends up with no user, type or ability to misuse | `cspd/src/cspd.c` (`main`) |
 | `secpol_resmgr_attach()` so a security policy can own the mount points | `cspd/src/cspd.c` |
 | `slog2` system logging | `cspd/src/cspd.c` |
 
@@ -190,6 +194,7 @@ This repository holds only the porting work. Upstream libcsp is fetched at the c
 | `scripts/` | Dependency build and on target test runners |
 | `docs/` | Porting notes, the design of `cspd`, benchmarks |
 | `bench/` | The benchmark tool and script |
+| `policy/` | The QNX security policy rules for the router, nodes and tap |
 | `codelab/` | Tutorial: a message bus in a QNX resource manager |
 | `results/` | Test logs captured on the target, and the Linux baseline |
 | `cspd/` | The CSP router as a QNX resource manager, its client interface, test tools |

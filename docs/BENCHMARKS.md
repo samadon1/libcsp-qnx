@@ -6,7 +6,7 @@ Stock libcsp gives several processes on one machine two ways to talk: its ZeroMQ
 
 ## Method
 
-`bench/cspbench.c` runs as two processes. One echoes. The other sends a request with `csp_sendto()`, waits for the reply with `csp_recvfrom()` and records the time for the round trip with `CLOCK_MONOTONIC`. After 500 warm up round trips, every sample is kept, sorted, and reported as minimum, median (p50), p90, p99, p99.9 and maximum. A round trip with no reply in 200 ms counts as lost.
+`bench/cspbench.c` runs as two processes. One echoes. The other sends a request with `csp_sendto()`, waits for the reply with `csp_recvfrom()` and records the time for the round trip with `CLOCK_MONOTONIC`. After 500 warm up round trips, every sample is kept, sorted, and reported as minimum, median (p50), p90, p99, p99.9 and maximum. A round trip with no reply in 200 ms counts as unanswered, and the tool says how many of those replies turned up later, so that late and never are not confused. Times are reported for the answered ones only. Round trips a second counts answered ones. Flooding nodes print how many frames they handed to the transport, since that is not the same for every transport.
 
 `bench/run-bench.sh` runs the parts below on the target. Brokers (`cspd`, `zmqproxy`) are started at the normal priority, 10, as on a system nobody has tuned. Parts that need contention pin every process involved to CPU 0 with `on -C 0`, so the result does not depend on how many spare CPUs the emulator has.
 
@@ -14,23 +14,23 @@ Stock libcsp gives several processes on one machine two ways to talk: its ZeroMQ
 - `udp`: libcsp's `csp_if_udp` between two ports on 127.0.0.1.
 - `bus`: `cspd` and `csp_if_qnxbus`.
 
-Raw output: `results/qnx-x86_64/bench/bench.log` and `bench.csv`. The log is three runs of the script joined (part 1 and 1b, part 2, parts 3 to 5), because a round trip that never returns makes a run slow and the tool learned to give up early between them.
+Raw output: `results/qnx-x86_64/bench/bench.log` and `bench.csv`, from one run of the script. Part 5b was added afterwards and run on its own. libcsp's ZeroMQ interface prints a line each time it has no buffer for an arriving frame; those lines are taken out of the log and counted at its end.
 
 ## 1. Quiet machine
 
-50,000 round trips per line. Times in microseconds.
+100,000 round trips per line. Times in microseconds.
 
 | Transport | Payload | p50 | p99 | p99.9 | max | Round trips/s |
 |---|---|---|---|---|---|---|
-| cspd | 8 B | 165 | 564 | 705 | 851 | 5,285 |
-| cspd | 64 B | 166 | 557 | 684 | 1,135 | 5,266 |
-| cspd | 250 B | 162 | 537 | 676 | 879 | 5,421 |
-| UDP loopback | 8 B | 316 | 803 | 941 | 1,256 | 3,004 |
-| UDP loopback | 64 B | 327 | 857 | 1,020 | 1,296 | 2,902 |
-| UDP loopback | 250 B | 317 | 794 | 944 | 3,332 | 3,013 |
-| ZeroMQ hub | 8 B | 1,581 | 2,572 | 3,005 | 6,208 | 622 |
-| ZeroMQ hub | 64 B | 1,598 | 2,579 | 2,971 | 3,643 | 616 |
-| ZeroMQ hub | 250 B | 1,608 | 2,585 | 3,029 | 3,843 | 612 |
+| cspd | 8 B | 165 | 554 | 701 | 979 | 5,297 |
+| cspd | 64 B | 162 | 558 | 700 | 958 | 5,339 |
+| cspd | 250 B | 161 | 558 | 709 | 1,098 | 5,360 |
+| UDP loopback | 8 B | 325 | 803 | 952 | 1,883 | 2,949 |
+| UDP loopback | 64 B | 337 | 847 | 1,023 | 1,383 | 2,858 |
+| UDP loopback | 250 B | 329 | 820 | 975 | 1,306 | 2,919 |
+| ZeroMQ hub | 8 B | 1,590 | 2,670 | 3,165 | 4,292 | 616 |
+| ZeroMQ hub | 64 B | 1,607 | 2,656 | 3,131 | 4,462 | 611 |
+| ZeroMQ hub | 250 B | 1,584 | 2,564 | 2,955 | 4,027 | 621 |
 
 `cspd` is about twice as quick as UDP and about ten times as quick as the hub, at every payload size. Payload size hardly matters for any of them at CSP's frame sizes.
 
@@ -38,26 +38,26 @@ The gap between `cspd`'s minimum (20) and its median (165) is the emulator wakin
 
 ### 1b. The same, on one CPU
 
-10,000 round trips, 64 byte payload.
+20,000 round trips, 64 byte payload.
 
 | Transport | min | p50 | p99 | max | Round trips/s |
 |---|---|---|---|---|---|
-| cspd | 20.8 | 21.3 | 175 | 645 | 36,222 |
-| UDP loopback | 36.4 | 199 | 818 | 2,637 | 3,456 |
-| ZeroMQ hub | 1,004 | 1,516 | 2,226 | 8,144 | 649 |
+| cspd | 20.7 | 21.0 | 176 | 360 | 36,074 |
+| UDP loopback | 35.7 | 195 | 782 | 2,236 | 3,505 |
+| ZeroMQ hub | 975 | 1,522 | 2,046 | 4,408 | 650 |
 
 A round trip through `cspd` is four kernel message passes and two trips through each node's CSP stack, and the median is 21 microseconds.
 
 ## 2. The CPU is busy with something of middling importance
 
-One CPU. A process at priority 20 uses all of it. The two nodes run at priority 30, so by rights they should not notice. 10,000 round trips, 64 bytes.
+One CPU. A process at priority 20 uses all of it. The two nodes run at priority 30, so by rights they should not notice. 20,000 round trips, 64 bytes.
 
-| Transport | p50 | p99 | max | Lost |
+| Transport | p50 | p99 | max | Unanswered |
 |---|---|---|---|---|
-| cspd | 21.4 | 179 | 294 | 0 |
-| UDP loopback | 390 | 1,133 | 1,844 | 0 |
+| cspd | 20.8 | 176 | 367 | 0 |
+| UDP loopback | 357 | 1,029 | 1,405 | 0 |
 | ZeroMQ hub, broker as started | nothing arrives | | | all |
-| ZeroMQ hub, broker raised to priority 30 by hand | 4,090 | 6,025 | 8,049 | 0 |
+| ZeroMQ hub, broker raised to priority 30 by hand | 3,918 | 5,757 | 7,847 | 0 |
 
 This is priority inversion. The hub's broker is a process with its own priority. Started normally it sits below the priority 20 work and never runs, so two priority 30 nodes cannot exchange a single frame. Someone has to know to raise the broker, and then it runs at that priority for every sender, urgent or not.
 
@@ -75,42 +75,48 @@ The numbers for `cspd` are the same as on the quiet CPU in part 1b.
 
 ## 3. Unimportant nodes flood the bus
 
-One CPU. Three nodes at priority 9 send 200 byte frames to a fourth as fast as they can. The two measured nodes run at priority 30. 10,000 round trips, 64 bytes.
+One CPU. Three nodes at priority 9 send 200 byte frames to a fourth as fast as they can. The two measured nodes run at priority 30. 20,000 round trips, 64 bytes.
 
-| Transport | p50 | p99 | max | Lost |
+| Transport | p50 | p99 | max | Answered within 200 ms |
 |---|---|---|---|---|
-| cspd | 21.0 | 178 | 324 | 0 of 10,000 |
-| ZeroMQ hub | 179,258 | | 195,400 | 300 of 330, then stopped |
+| cspd | 21.4 | 173 | 310 | 20,000 of 20,000 |
+| ZeroMQ hub | 186,245 | 200,317 | 200,549 | 141 of 441, then stopped |
 
-Through `cspd` the flood is invisible to the important traffic. Each flooding `write()` is handled at priority 9, and a priority 30 `write()` goes ahead of it. Through the hub the broker serves whatever arrives in the order it arrives. Nine round trips in ten were lost and the rest took about 180 milliseconds.
+Through `cspd` the flood is invisible to the important traffic. Each flooding `write()` is handled at priority 9, and a priority 30 `write()` goes ahead of it. Meanwhile the three flooders still got 17,000 frames a second each through.
+
+Through the hub a round trip took about 190 milliseconds, against 1.5 on the quiet CPU. Nothing was lost: 299 of the 300 unanswered replies arrived after the 200 ms limit. The flooders hardly ran at all (about 50 frames each in three minutes), so this is not the weight of the flood. It is three more processes at a low priority sharing the hub with the important ones, and the hub's own threads having no way to know whose work matters. I did not take it further than that.
 
 ## 4. One thread less per node
 
-libcsp passes every received frame from the interface's receive thread to a router thread. `csp_qnxbus_route_inline()` lets the receive thread route it instead. 50,000 round trips, 64 bytes.
+libcsp passes every received frame from the interface's receive thread to a router thread. `csp_qnxbus_route_inline()` lets the receive thread route it instead. 100,000 round trips, 64 bytes. The router thread rows are from parts 1 and 1b.
 
 | | p50 | p99 | Round trips/s |
 |---|---|---|---|
-| cspd, router thread, 4 CPUs | 166 | 557 | 5,266 |
-| cspd, inline, 4 CPUs | 125 | 486 | 6,232 |
-| cspd, router thread, one CPU | 21.3 | 175 | 36,222 |
-| cspd, inline, one CPU | 17.9 | 161 | 43,556 |
+| cspd, router thread, 4 CPUs | 162 | 558 | 5,339 |
+| cspd, inline, 4 CPUs | 117 | 475 | 6,441 |
+| cspd, router thread, one CPU | 21.0 | 176 | 36,074 |
+| cspd, inline, one CPU | 17.9 | 194 | 43,236 |
 
-About a fifth more round trips a second, and a median 16% to 25% lower.
+About a fifth more round trips a second, and a median 15% to 28% lower. It is for connectionless traffic only; `docs/CSPD.md` says why.
 
 ## 5. An urgent frame behind a flood at the same node
 
-Not pinned. Three nodes flood the echo node itself with low priority frames, faster than it can read them, so its queue is always full. A fourth node pings it. Up to 2,000 round trips, 64 bytes.
+Not pinned. Three nodes flood the echo node itself with low priority frames, faster than it can read them, so its queue is always full. A fourth node pings it. Up to 4,000 round trips, 64 bytes.
 
-| Transport | CSP priority of the pings | Answered | p50 | max |
-|---|---|---|---|---|
-| cspd | low, like the flood | 84 of 384, then stopped | 786 | 1,520 |
-| cspd | critical | 2,000 of 2,000 | 227 | 888 |
-| ZeroMQ hub | low | none | | |
-| ZeroMQ hub | critical | none | | |
+| Transport | Flood, frames a second from each of three nodes | CSP priority of the pings | Answered | p50 | p99.9 |
+|---|---|---|---|---|---|
+| cspd | 25,600 (all it lets them send) | low, like the flood | 88 of 388, then stopped | 715 | 1,445 |
+| cspd | 23,800 | critical | 4,000 of 4,000 | 217 | 853 |
+| ZeroMQ hub | 270,000 (as fast as they go) | low | none | | |
+| ZeroMQ hub | 270,000 | critical | none | | |
+| ZeroMQ hub, part 5b | 25,000 (held to what cspd carried) | low | none | | |
+| ZeroMQ hub, part 5b | 25,000 | critical | none | | |
+| ZeroMQ hub, part 5b | 2,000 | low | 4,000 of 4,000 | 1,389 | 2,618 |
+| ZeroMQ hub, part 5b | 2,000 | critical | 4,000 of 4,000 | 1,419 | 2,585 |
 
-The two `cspd` rows are the same test with one header field changed. With the flood's own priority the pings are dropped with the rest. Marked critical, every one is delivered: `cspd`'s queue for each node is ordered by CSP priority, and when it is full an urgent frame pushes out the least urgent one.
+The two `cspd` rows are the same test with one header field changed. With the flood's own priority the pings are dropped with the rest, and none of the unanswered ones turned up late. Marked critical, every one is delivered: `cspd`'s queue for each node is ordered by CSP priority, and when it is full an urgent frame pushes out the least urgent one. One critical round trip took 11 ms; the rest were under 1 ms.
 
-Through the hub the priority field makes no difference, because nothing reads it. The flooded node also ran out of libcsp buffers: its interface printed `Failed to get csp_buffer` 332,978 times during the run.
+The flood is not the same load on both transports when left alone. A `write()` to `cspd` returns when `cspd` has taken the frame, which holds a flooder to what the router can switch. A send to the hub returns at once. Part 5b therefore runs the hub again with each flooder held to 25,000 frames a second, the rate `cspd` carried. The result is the same: nothing gets through at either priority, and the hub's nodes report having no buffer for an arriving frame tens of thousands of times. At 2,000 frames a second, a load the hub can carry, everything gets through, and the priority field makes no difference in either case, because nothing in the hub reads it.
 
 ## What is and is not claimed
 
@@ -125,7 +131,8 @@ Through the hub the priority field makes no difference, because nothing reads it
 ./build.sh x86_64
 # on the target, in one directory: build/bench-x86_64/cspbench, build/cspd-x86_64/cspd,
 # build/qnx-x86_64/examples/zmqproxy, bench/run-bench.sh, and lib/ with libzmq.so.5
-./run-bench.sh 50000              # everything, about 25 minutes
-PARTS="2 3" ./run-bench.sh 50000  # only those parts
+./run-bench.sh 100000             # everything, about 25 minutes
+PARTS="2 3" ./run-bench.sh 100000 # only those parts
+PARTS=5b FLOOD_RATE=25000 ./run-bench.sh 100000   # the hub under a flood of a fixed rate
 PARTS=demo ./run-bench.sh         # the heart of part 2 in about 15 seconds
 ```

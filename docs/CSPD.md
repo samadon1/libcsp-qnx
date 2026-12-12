@@ -55,7 +55,9 @@ The address is then recorded against the open file and the sender's process id. 
 - The caller is the process that claimed the address. A forked child or a process that was passed the descriptor gets `EPERM`.
 - The source address in the frame is the address the connection claimed. A mismatch is refused with `EPERM`, counted and logged. This is only possible because the kernel identifies the connection. A proxy on a socket has no such knowledge.
 - With `-R`, the node is inside its sending rate. Over it, `EAGAIN`, and the refusal is counted against the sender.
-- No `-D src:dst:port` rule forbids it. `-D 19:17:11` says the process holding address 19 may not send to port 11 of address 17, whatever it claims to be, because it cannot claim to be anyone else. The same rules apply to frames arriving from outside links. Refused frames get `EACCES` and are counted.
+- No `-D src:dst:port` rule forbids it. `-D 19:17:11` says the process holding address 19 may not send to port 11 of address 17, whatever it claims to be, because it cannot claim to be anyone else. A broadcast is no way round a rule: it is delivered to everyone except the receivers a rule protects. The same rules apply to frames arriving from outside links and to `cspd`'s own services. Refused frames get `EACCES` and are counted. Rules look at one frame at a time and one direction, so a reply is matched on its own addresses and port.
+
+A frame that is refused for any of these reasons leaves no trace on the tap or in the sender's counters.
 
 If the destination is another local node the frame is handed to it directly, in the sender's own time slice and at the sender's priority. Otherwise it goes to libcsp's router inside `cspd`, which delivers it to `cspd`'s own services or forwards it out of an external interface. A destination on the bus that nobody holds gets `EHOSTUNREACH` at once, where a socket bus would let the sender wait for a timeout.
 
@@ -75,11 +77,11 @@ A CSP header carries a two bit priority. Stock libcsp writes it and reads it bac
 
 **The kernel.** A QNX server thread takes on the priority of the client whose message it is handling. `cspd` switches a local frame inside the sender's `write()`, so a frame from a priority 30 thread is switched at priority 30, ahead of anything lower, with no configuration. A broker process on a socket runs at whatever priority it was started with, and if busier work sits between it and its clients the clients wait: see `docs/BENCHMARKS.md`, part 2, where the ZeroMQ hub delivers nothing at all.
 
-**The queue.** Each node has a queue of 16 frames for the moments it is not blocked in `read()`. It is ordered by CSP priority, then age. When it is full, a more urgent frame pushes out the least urgent one, and a frame that is no more urgent than anything queued is dropped. A flood of routine telemetry cannot keep a critical command from a slow subsystem. Drops are counted against that node alone, so a stuck subsystem cannot exhaust shared buffers.
+**The queue.** Each node has a queue of 16 frames for the moments it is not blocked in `read()`. It is ordered by CSP priority, then age. When it is full, a more urgent frame pushes out the least urgent one, and a frame that is no more urgent than anything queued is dropped. A flood of routine telemetry cannot keep a critical command from a slow subsystem. Since the priority of a frame is whatever its sender wrote, `-C 19:2` gives address 19 a ceiling: anything it marks more urgent than 2 is carried as 2, and counted. Drops are counted against that node alone, so a stuck subsystem cannot exhaust shared buffers.
 
 ## Watching the bus
 
-`/dev/csp/tap` gives each reader a copy of every frame the switch handles: node to node, node to the outside, and outside to node. A reader of the tap is not a node, has no address and cannot send. Up to four can be open. Who may open it is a file permission (`-T`, default owner and group only) or a security policy rule, which is the difference from promiscuous mode on a shared socket: there, anyone on the bus can listen.
+`/dev/csp/tap` gives each reader a copy of every frame the switch handles: node to node, node to the outside, and outside to node. A reader of the tap is not a node, has no address and cannot send. Up to four can read at once. A reader's queue is in bus order, whatever the priorities, and it is taken at the first `read()` or `poll()`, so opening the file without reading it costs nothing. Who may open it is a file permission (`-T`, default owner and group only) or a security policy rule, which is the difference from promiscuous mode on a shared socket: there, anyone on the bus can listen.
 
 `csptap` prints the frames:
 
@@ -115,18 +117,47 @@ libcsp's position, stated in its issue tracker, is that the network inside a sat
 | reboot or shut down the machine through the router | done if the node runs as root | port not served, and `cspd` is not root |
 | exhaust the buffer pool | pool is shared by everything in the process | local traffic does not use the pool |
 | flood a node | frames queue or drop first come first served | drops are per node, urgent frames go first, optional rate limit |
+| mark its own flood critical to jump every queue | priority is not looked at | `-C` gives an address a ceiling; more urgent frames are carried at the ceiling |
 | send to a node or port it has no business with | accepted | `EACCES` with a `-D` rule |
 | flood the log | n/a | ten refusals a second are logged, the rest counted |
 | send malformed or oversized frames | parsed from a byte stream | the kernel gives the true length, `EINVAL` or `EMSGSIZE` |
-| listen to everyone's traffic | any subscriber can | a file permission |
+| listen to everyone's traffic | any subscriber can | a file permission, or a policy rule |
+| pose as the router | start a broker on the same port | the policy lets one type register `/dev/csp` |
+| take over the router through a bug in it | gets what the process has, often root | no user, type or ability left to use |
 
 `cspd/test/stress-test.sh` does all of this to a running `cspd`, with 100,000 random writes, reads and devctls on top, and checks that the other nodes get every ping answered throughout and that `cspd`'s memory use has not changed.
 
 ## Privilege
 
-Registering a path needs root (or the `PROCMGR_AID_PATHSPACE` ability). `cspd` registers its paths, then drops its supplementary groups, switches to the uid and gid given with `-U`, checks that it cannot get root back, and never needs it again.
+QNX has three kinds of privilege, and `cspd` gives up all three once its paths are registered.
 
-The paths are registered with `secpol_resmgr_attach()`. Under a QNX security policy the policy file can set the owner and permissions of `/dev/csp/*`. Without one it behaves like `resmgr_attach()`, which is the only way it has been run so far.
+1. **User.** It drops its supplementary groups and switches to the uid and gid given with `-U`.
+2. **Security type.** It calls `secpol_transition_type()`. Under a security policy that moves it from the type it was started with (`cspd_t`) to `cspd_t__run`, which the policy grants nothing.
+3. **Abilities.** It calls `procmgr_ability()` to deny every ability, for root and non-root alike, and locks that. It then proves it to itself by trying to create a public channel, which a process with no abilities cannot do, and logs `abilities all denied and locked`.
+
+The third works with or without `-U` and with or without a policy. A bug in `cspd` that an attacker can steer has no privilege to borrow. Tried on the target with a root process after the same call: switching user and creating a public channel both fail with `EPERM`.
+
+## Under a security policy
+
+File permissions say which user may open `/dev/csp/bus`. A QNX security policy says which programs may, whatever user they run as, and which program may be the router at all. `policy/cspd.secpol` has the rules:
+
+- only the type `cspd_t` may register `/dev/csp/*`, so nothing else can pose as the router, before it starts or after it dies
+- only `cspnode_t` and `csptap_t` may open a connection to it
+- `cspd_t__run` is allowed nothing
+
+`cspd/test/secpol-test.sh` checks this on a target that enforces the policy (`results/qnx-x86_64/cspd-secpol.log`, 10 of 10). A copy of `cspd` started under a node's type is refused by the kernel before it can register anything. A process of a type not on the list gets `Operation not permitted` from `open()`, as root.
+
+The rules were not written by hand. QNX's policy generator wrote them by watching the programs run:
+
+```
+mkqnximage --type=qemu --secpol=develop --build     # boot it, run cspd, nodes and csptap with on -T <type>
+cat /dev/secpolgenerate/policy > policy.txt         # on the target: everything that was needed, and no more
+mkqnximage --type=qemu --secpol=secure --policy=policy.txt --build
+```
+
+The one change by hand was to empty `cspd_t__run`. The generator grants what it sees a program ask for, and `cspd`'s own test of its ability lock is such a request. Under the generator `cspd` therefore logs `abilities NOT locked`, which is true there and nowhere else.
+
+The paths are registered with `secpol_resmgr_attach()`, so a policy can also set their owner and permissions. That part has not been tried.
 
 ## Threads
 
@@ -142,10 +173,13 @@ The node table is shared between these and guarded by one mutex. `-p` gives the 
 
 libcsp hands every received frame from the interface's receive thread to a router thread. For a node whose only interface is the bus that hand-over buys nothing. `csp_qnxbus_route_inline()` makes the receive thread do the routing itself, and the application does not start a router thread. See part 4 of the benchmarks for what it saves.
 
+It is for nodes that use connectionless CSP. libcsp's routing step is also what runs the timers of its reliable transport (RDP), so in this mode retransmissions and connection timeouts happen only when a frame arrives. Sends to the loopback address are not supported in this mode either.
+
 ## Limits
 
 - 32 nodes, 16 queued frames per node, 4 tap readers. All compile time constants.
 - One `read()` at a time per node.
 - If a process forks and the parent dies while the child still holds the descriptor, the address stays taken until the child closes it or exits. The child cannot use it. The client library opens the bus close-on-exec, so this takes a deliberate `fork()` without `exec()`.
 - Broadcast frames from a node go to every other local node and to `cspd`, but are not forwarded off the machine by the switch.
+- `csptap` decodes the version 2 header only.
 - Frames from the outside links are not authenticated by `cspd`. That is the job of CSP's HMAC and of the link.

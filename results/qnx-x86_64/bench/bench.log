@@ -1,44 +1,86 @@
 QNX qnxqemu 8.0.0 2026/06/05-16:26:03EDT x86pc x86_64
-50000 round trips per line in part 1, a fifth of that in parts 2 and 3. Times in microseconds.
+100000 round trips per line in part 1, a fifth of that in parts 2 and 3. Times in microseconds.
 
 == 1. quiet machine
-bus quiet                 8 B  n 50000   lost 0     min    20.2  p50   164.5  p90   362.1  p99   564.3  p99.9    705.0  max     851.1  mean   188.5 us     5285 rt/s
-bus quiet                64 B  n 50000   lost 0     min    19.8  p50   166.0  p90   360.7  p99   557.2  p99.9    684.4  max    1134.5  mean   189.2 us     5266 rt/s
-bus quiet               128 B  n 50000   lost 0     min    19.8  p50   164.9  p90   365.3  p99   573.0  p99.9    717.2  max     922.0  mean   190.4 us     5234 rt/s
-bus quiet               250 B  n 50000   lost 0     min    19.8  p50   162.3  p90   348.8  p99   536.9  p99.9    676.4  max     879.3  mean   183.8 us     5421 rt/s
-zmq quiet                 8 B  n 50000   lost 0     min   575.5  p50  1581.3  p90  2073.4  p99  2571.8  p99.9   3004.8  max    6208.0  mean  1606.7 us      622 rt/s
-zmq quiet                64 B  n 50000   lost 0     min   617.9  p50  1597.7  p90  2085.8  p99  2579.4  p99.9   2971.2  max    3642.6  mean  1622.3 us      616 rt/s
-zmq quiet               128 B  n 50000   lost 0     min   605.2  p50  1599.2  p90  2088.5  p99  2569.1  p99.9   2950.3  max    3895.0  mean  1622.9 us      616 rt/s
-zmq quiet               250 B  n 50000   lost 0     min   632.0  p50  1608.0  p90  2102.5  p99  2584.8  p99.9   3029.0  max    3842.7  mean  1633.4 us      612 rt/s
-udp quiet                 8 B  n 50000   lost 0     min    35.3  p50   315.6  p90   586.4  p99   802.7  p99.9    940.9  max    1255.8  mean   332.2 us     3004 rt/s
-udp quiet                64 B  n 50000   lost 0     min    35.2  p50   327.0  p90   612.2  p99   857.3  p99.9   1019.7  max    1295.7  mean   343.9 us     2902 rt/s
-udp quiet               128 B  n 50000   lost 0     min    35.1  p50   316.1  p90   595.4  p99   825.7  p99.9    993.0  max    1302.0  mean   335.0 us     2979 rt/s
-udp quiet               250 B  n 50000   lost 0     min    32.8  p50   317.1  p90   580.3  p99   794.0  p99.9    943.6  max    3331.7  mean   331.2 us     3013 rt/s
+bus quiet                 8 B  n 100000  lost 0     min    20.0  p50   164.5  p90   357.6  p99   553.5  p99.9    700.6  max     978.7  mean   187.5 us     5297 rt/s
+bus quiet                64 B  n 100000  lost 0     min    19.7  p50   161.8  p90   358.0  p99   558.1  p99.9    700.2  max     958.3  mean   186.0 us     5339 rt/s
+bus quiet               128 B  n 100000  lost 0     min    19.5  p50   164.1  p90   361.2  p99   556.6  p99.9    705.8  max     980.6  mean   188.3 us     5274 rt/s
+bus quiet               250 B  n 100000  lost 0     min    19.8  p50   161.1  p90   358.1  p99   558.3  p99.9    708.5  max    1098.4  mean   185.3 us     5360 rt/s
+zmq quiet                 8 B  n 100000  lost 0     min   534.6  p50  1590.0  p90  2111.6  p99  2669.6  p99.9   3165.1  max    4292.2  mean  1621.1 us      616 rt/s
+zmq quiet                64 B  n 100000  lost 0     min   551.3  p50  1607.1  p90  2123.4  p99  2656.3  p99.9   3131.3  max    4462.0  mean  1635.4 us      611 rt/s
+zmq quiet               128 B  n 100000  lost 0     min   582.7  p50  1603.4  p90  2104.6  p99  2621.8  p99.9   3049.6  max    3969.4  mean  1629.4 us      613 rt/s
+zmq quiet               250 B  n 100000  lost 0     min   588.0  p50  1583.8  p90  2073.1  p99  2564.4  p99.9   2954.8  max    4027.3  mean  1608.8 us      621 rt/s
+udp quiet                 8 B  n 100000  lost 0     min    34.6  p50   325.4  p90   590.4  p99   803.1  p99.9    952.0  max    1883.2  mean   337.8 us     2949 rt/s
+udp quiet                64 B  n 100000  lost 0     min    34.3  p50   336.6  p90   611.6  p99   846.6  p99.9   1022.9  max    1383.0  mean   348.5 us     2858 rt/s
+udp quiet               128 B  n 100000  lost 0     min    34.5  p50   330.0  p90   600.3  p99   821.2  p99.9    989.1  max    2329.8  mean   342.7 us     2906 rt/s
+udp quiet               250 B  n 100000  lost 0     min    34.7  p50   328.8  p90   597.3  p99   820.4  p99.9    975.2  max    1305.6  mean   341.2 us     2919 rt/s
 
 == 1b. one CPU, otherwise quiet (the baseline for parts 2 and 3)
-bus one CPU              64 B  n 10000   lost 0     min    20.8  p50    21.3  p90    23.7  p99   174.6  p99.9    287.0  max     645.3  mean    27.1 us    36222 rt/s
-zmq one CPU              64 B  n 10000   lost 0     min  1004.4  p50  1516.0  p90  1780.6  p99  2225.9  p99.9   4182.1  max    8144.3  mean  1540.1 us      649 rt/s
-udp one CPU              64 B  n 10000   lost 0     min    36.4  p50   198.8  p90   531.6  p99   818.4  p99.9   1090.8  max    2637.1  mean   288.8 us     3456 rt/s
+bus one CPU              64 B  n 20000   lost 0     min    20.7  p50    21.0  p90    23.2  p99   176.1  p99.9    236.3  max     359.6  mean    26.9 us    36074 rt/s
+zmq one CPU              64 B  n 20000   lost 0     min   975.0  p50  1522.0  p90  1775.8  p99  2046.2  p99.9   3258.8  max    4408.1  mean  1536.2 us      650 rt/s
+udp one CPU              64 B  n 20000   lost 0     min    35.7  p50   195.2  p90   533.9  p99   782.0  p99.9   1024.5  max    2235.7  mean   284.2 us     3505 rt/s
 
 == 2. one CPU, busy at priority 20, both nodes at priority 30
-bus busy                 64 B  n 10000   lost 0     min    20.9  p50    21.4  p90    24.7  p99   178.9  p99.9    221.2  max     294.3  mean    27.5 us    35729 rt/s
+bus busy                 64 B  n 20000   lost 0     min    20.5  p50    20.8  p90    23.6  p99   175.5  p99.9    226.8  max     366.6  mean    26.6 us    36385 rt/s
 zmq busy                 64 B  no reply to any of the first 25 round trips (200 ms each), gave up
-udp busy                 64 B  n 10000   lost 0     min    38.1  p50   390.3  p90   833.6  p99  1133.4  p99.9   1333.5  max    1843.6  mean   415.3 us     2404 rt/s
-zmq busy, proxy at 30    64 B  n 10000   lost 0     min  2313.5  p50  4089.9  p90  5062.3  p99  6025.3  p99.9   6887.6  max    8048.7  mean  4168.2 us      240 rt/s
+udp busy                 64 B  n 20000   lost 0     min    37.4  p50   356.9  p90   759.6  p99  1029.0  p99.9   1232.7  max    1404.5  mean   378.2 us     2636 rt/s
+zmq busy, proxy at 30    64 B  n 20000   lost 0     min  2051.3  p50  3918.0  p90  4839.2  p99  5756.6  p99.9   6529.5  max    7847.2  mean  3954.3 us      253 rt/s
 
 == 3. one CPU, three nodes at priority 9 flooding a fourth, both measured nodes at priority 30
-bus flooded              64 B  n 10000   lost 0     min    20.8  p50    21.0  p90    23.6  p99   178.1  p99.9    226.7  max     324.0  mean    26.8 us    36732 rt/s
-zmq flooded              64 B  stopped after 300 lost round trips out of 330:
-zmq flooded              64 B  n 30      lost 300   min 168367.9  p50 179257.5  p90 187258.6  p99 195399.6  p99.9 195399.6  max  195399.6  mean 179911.2 us        5 rt/s
+bus flooded              64 B  n 20000   lost 0     min    20.8  p50    21.4  p90    24.1  p99   173.3  p99.9    221.1  max     309.9  mean    27.2 us    35653 rt/s
+      flood from node 19: 30256 frames handed to the transport in 1.7 s, 17362 a second
+      flood from node 20: 30255 frames handed to the transport in 1.7 s, 17342 a second
+      flood from node 21: 30257 frames handed to the transport in 1.7 s, 17357 a second
+zmq flooded              64 B  300 of 441 round trips got no reply within 200 ms (stopped there); 299 of those replies came later. Times below are for the rest.
+zmq flooded              64 B  n 141     lost 300   min 147231.9  p50 186245.4  p90 196767.6  p99 200316.5  p99.9 200549.2  max  200549.2  mean 186096.1 us        2 rt/s
+      flood from node 19: 51 frames handed to the transport in 185.4 s, 0 a second
+      flood from node 20: 51 frames handed to the transport in 185.4 s, 0 a second
+      flood from node 21: 52 frames handed to the transport in 185.4 s, 0 a second
 
 == 4. cspd, frames routed on the receive thread instead of a router thread
-bus inline               64 B  n 50000   lost 0     min    16.3  p50   125.1  p90   308.9  p99   486.1  p99.9    620.1  max     798.6  mean   159.8 us     6232 rt/s
-bus inline one CPU       64 B  n 50000   lost 0     min    16.6  p50    17.9  p90    19.5  p99   161.3  p99.9    211.7  max    1015.2  mean    22.4 us    43556 rt/s
+bus inline               64 B  n 100000  lost 0     min    16.2  p50   116.8  p90   297.8  p99   475.0  p99.9    595.0  max     837.9  mean   154.0 us     6441 rt/s
+bus inline one CPU       64 B  n 100000  lost 0     min    16.5  p50    17.9  p90    18.6  p99   194.3  p99.9    275.6  max    1461.4  mean    22.3 us    43236 rt/s
 
 == 5. the echo node itself flooded with low priority frames by three nodes
-      (a lost round trip costs the 200 ms timeout, so fewer samples: 2000)
-bus, pings low like the flood   64 B  stopped after 300 lost round trips out of 384:
-bus, pings low like the flood   64 B  n 84      lost 300   min   367.0  p50   786.3  p90  1189.1  p99  1519.9  p99.9   1520.0  max    1520.0  mean   834.3 us        6 rt/s
-bus, pings critical      64 B  n 2000    lost 0     min    42.1  p50   227.2  p90   472.3  p99   698.4  p99.9    812.0  max     887.7  mean   260.3 us     3833 rt/s
+      (a lost round trip costs the 200 ms timeout, so fewer samples: 4000)
+bus, pings low like the flood   64 B  300 of 388 round trips got no reply within 200 ms (stopped there); 0 of those replies came later. Times below are for the rest.
+bus, pings low like the flood   64 B  n 88      lost 300   min   406.8  p50   714.5  p90  1219.3  p99  1434.2  p99.9   1445.3  max    1445.3  mean   816.7 us        1 rt/s
+      flood from node 19: 1786351 frames handed to the transport in 69.8 s, 25576 a second
+      flood from node 20: 1786788 frames handed to the transport in 69.8 s, 25584 a second
+      flood from node 21: 1785652 frames handed to the transport in 69.8 s, 25570 a second
+bus, pings critical      64 B  n 4000    lost 0     min    39.9  p50   217.2  p90   453.0  p99   650.7  p99.9    853.2  max   11295.6  mean   259.4 us     3831 rt/s
+      flood from node 19: 50203 frames handed to the transport in 2.1 s, 23917 a second
+      flood from node 20: 49707 frames handed to the transport in 2.1 s, 23701 a second
+      flood from node 21: 49771 frames handed to the transport in 2.1 s, 23823 a second
 zmq, pings low like the flood   64 B  no reply to any of the first 25 round trips (200 ms each), gave up
+      flood from node 19: 1631481 frames handed to the transport in 6.1 s, 265881 a second
+      flood from node 20: 1722369 frames handed to the transport in 6.1 s, 280604 a second
+      flood from node 21: 1646071 frames handed to the transport in 6.1 s, 268521 a second
 zmq, pings critical      64 B  no reply to any of the first 25 round trips (200 ms each), gave up
+      flood from node 19: 1751747 frames handed to the transport in 6.2 s, 284133 a second
+      flood from node 20: 1633667 frames handed to the transport in 6.2 s, 265055 a second
+      flood from node 21: 1663196 frames handed to the transport in 6.2 s, 270004 a second
+
+(part 5b was added after the run above and run on its own)
+== 5b. the same through the hub, each flooding node held to 25000 frames a second
+      (a lost round trip costs the 200 ms timeout, so fewer samples: 4000)
+zmq paced, pings low like the flood   64 B  no reply to any of the first 25 round trips (200 ms each), gave up
+      flood from node 19: 154177 frames handed to the transport in 6.2 s, 25000 a second
+      flood from node 20: 154064 frames handed to the transport in 6.2 s, 25000 a second
+      flood from node 21: 154090 frames handed to the transport in 6.2 s, 25000 a second
+zmq paced, pings critical   64 B  no reply to any of the first 25 round trips (200 ms each), gave up
+      flood from node 19: 153310 frames handed to the transport in 6.1 s, 25000 a second
+      flood from node 20: 153212 frames handed to the transport in 6.1 s, 25000 a second
+      flood from node 21: 153014 frames handed to the transport in 6.1 s, 24994 a second
+== 5b. the same through the hub, each flooding node held to 2000 frames a second
+      (a lost round trip costs the 200 ms timeout, so fewer samples: 4000)
+zmq paced, pings low like the flood   64 B  n 4000    lost 0     min   853.8  p50  1389.0  p90  1869.3  p99  2229.4  p99.9   2618.2  max    2978.7  mean  1456.6 us      686 rt/s
+      flood from node 19: 13928 frames handed to the transport in 7.0 s, 2000 a second
+      flood from node 20: 13918 frames handed to the transport in 7.0 s, 2000 a second
+      flood from node 21: 13902 frames handed to the transport in 7.0 s, 2000 a second
+zmq paced, pings critical   64 B  n 4000    lost 0     min   875.2  p50  1419.3  p90  1943.8  p99  2303.7  p99.9   2584.8  max    2699.0  mean  1494.2 us      668 rt/s
+      flood from node 19: 14242 frames handed to the transport in 7.1 s, 2000 a second
+      flood from node 20: 14232 frames handed to the transport in 7.1 s, 2000 a second
+      flood from node 21: 14214 frames handed to the transport in 7.1 s, 2000 a second
+
+libcsp ZeroMQ interface message "Failed to get csp_buffer", removed from this log: 105853 lines in the main run, 164997 in part 5b

@@ -37,7 +37,7 @@ uname -a
 echo
 
 echo "== options that make no sense are refused at start"
-for args in "-V 3" "-V 1 -m 10" "-m 15" "-a 99999" "-U 0:0" "-l 70000"; do
+for args in "-V 3" "-V 1 -m 10" "-m 15" "-a 99999" "-U 0:0" "-l 70000" "-D 20:18" "-D 20:18:200" "-D 20:18:20x" "-C 17:4" "-C 17"; do
 	# shellcheck disable=SC2086
 	if sudo -n ./cspd $args -d /dev/csp-bad > /dev/null 2>&1 & pid=$!; sleep 0.3; [ -e /dev/csp-bad/bus ]; then
 		bad "cspd $args"; sudo -n slay -f cspd > /dev/null 2>&1
@@ -118,6 +118,10 @@ wait $p; sed 's/^/      /' order.out
 expect "a critical frame sent after 40 low priority ones is read first" "read order: 255(critical) 0 1 2 " cat order.out
 expect "it pushed out a low priority frame, not the other way round" "pushed out by more urgent ones [1-9]" cat /dev/csp/stats
 
+echo "== the tap takes nothing until it is read"
+for _ in 1 2 3 4 5 6; do ls -l /dev/csp/tap > /dev/null; done
+expect "six opens without a read leave the tap free" "tap readers 0" cat /dev/csp/stats
+
 echo "== poll() and the tap"
 ./busstress poll 19 3 > poll.out & p=$!
 ./csptap -c 5 > tap.out 2>&1 & t=$!
@@ -154,8 +158,19 @@ start_cspd -D 20:18:20
 sleep 0.3
 expect "the forbidden sender is refused" "0 accepted, 10 refused, last error: Permission denied" ./busstress flood 20 18 10
 expect "another sender to the same place is not" "10 accepted, 0 refused" ./busstress flood 17 18 10
+./busstress flood 20 16383 10 > /dev/null
 expect "the refusals are counted" "refused by a rule 10" cat /dev/csp/stats
-wait $p; expect "only the allowed frames arrived" "received 10 frames" cat sink.out
+wait $p; expect "only the allowed frames arrived, and a broadcast is no way round the rule" "received 10 frames" cat sink.out
+stop_all
+
+echo "== priority ceiling (-C 17:3: node 17 may send low priority only)"
+start_cspd -C 17:3
+./busstress order 19 2 > order.out & p=$!
+sleep 0.3
+./busstress prio 17 19
+wait $p; sed 's/^/      /' order.out
+expect "its critical frame is carried as low priority and jumps no queue" "read order: 0 1 2 " cat order.out
+expect "the change is counted" "priority lowered 1" cat /dev/csp/stats
 stop_all
 
 echo "== sending rate limit (-R 500)"

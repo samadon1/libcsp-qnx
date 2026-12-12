@@ -1,0 +1,68 @@
+# The part of a QNX security policy that covers cspd, its nodes and the tap.
+#
+# The rules below were written by QNX's own policy generator
+# (secpolgenerate, mkqnximage --secpol=develop) while cspd, two nodes and a
+# tap reader ran under these type names. One change was made by hand:
+# cspd_t__run, the type cspd moves to once it is serving, had the two
+# abilities the generator saw it probe for removed, so it is allowed nothing.
+#
+# They are an excerpt. A bootable policy also needs the rules for the
+# system's own services, which the generator writes in the same pass.
+# docs/CSPD.md, "Under a security policy", has the steps, and
+# cspd/test/secpol-test.sh checks the result on the target.
+#
+# What they say:
+#   - only cspd_t may register /dev/csp/*
+#   - only cspnode_t and csptap_t may open a connection to it
+#   - cspd_t may switch user and type once, then holds no abilities at all
+#
+# Start the programs with:
+#   on -T cspd_t    cspd -U <uid>:<gid>
+#   on -T cspnode_t -u <uid>:<gid> <your subsystem>
+#   on -T csptap_t  -u <uid>:<gid> csptap
+
+type cspd_t;
+type cspd_t__run;
+type cspnode_t;
+type csptap_t;
+
+# === Rules for type cspd_t ============
+allow_attach cspd_t {
+    /dev/csp/bus
+    /dev/csp/nodes
+    /dev/csp/stats
+    /dev/csp/tap
+};
+allow cspd_t self:ability {
+    nonroot
+    public_channel
+    settypeid:cspd_t__run
+};
+allow cspd_t self:ability {
+    setuid:1000
+    setgid:0,1000
+    pathspace
+    prot_exec
+    map_fixed
+    channel_connect:slogger_t,io_sock_t
+    network/jailroot
+};
+derive_type cspd_t run cspd_t__run;
+
+# === Rules for type cspd_t__run ============
+# cspd_t__run is allowed nothing.
+
+# === Rules for type cspnode_t ============
+allow cspnode_t self:ability {
+    nonroot
+    prot_exec
+    map_fixed
+    channel_connect:cspd_t
+};
+
+# === Rules for type csptap_t ============
+allow csptap_t self:ability {
+    prot_exec
+    map_fixed
+    channel_connect:cspd_t
+};

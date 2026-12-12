@@ -26,7 +26,7 @@ sat()    { echo "qnx\$ $*"; ssh "$T" "cd sat && $*"; }
 quiet()  { ssh "$T" "cd sat && $*"; }
 
 ssh "$T" 'slay -f satsup subsystem cspnode cspd > /dev/null 2>&1; rm -rf sat; mkdir -p sat'
-scp -q "$B/cspd" "$B/busprobe" "$B/demo/satsup" "$B/demo/subsystem" "$T":sat/
+scp -q "$B/cspd" "$B/busprobe" "$B/csptap" "$B/cspnode" "$B/demo/satsup" "$B/demo/subsystem" "$T":sat/
 
 echo "Satellite: $(ssh "$T" uname -a)"
 echo "Ground:    $(uname -sr), upstream libcsp, unmodified"
@@ -68,7 +68,13 @@ step "6. A process tries to send a frame as another node"
 sat "./busprobe spoof 20 17"
 sat "grep refused cspd.log"
 
-step "7. The router itself is restarted under the running subsystems"
+step "7. A hostile process asks the router to read its memory, write it, change its routes and reboot, while the tap watches"
+echo "qnx\$ ./csptap -c 8 &"
+echo "qnx\$ ./cspnode -a 23 -n attacker -p 16 -c 3 -k -q"
+quiet "(./csptap -c 8 > tap.out 2>&1 &); sleep 0.3; ./cspnode -a 23 -n attacker -p 16 -c 3 -k -q; sleep 0.5; cat tap.out"
+sat "grep 'service requests refused' /dev/csp/stats"
+
+step "8. The router itself is restarted under the running subsystems"
 quiet "slay -f cspd > /dev/null 2>&1; sleep 0.3"
 echo "qnx\$ slay cspd; ls /dev/csp"
 quiet "ls /dev/csp 2>&1"
@@ -78,11 +84,11 @@ echo "qnx\$ sudo ./cspd ... &"
 sat "cat /dev/csp/nodes"
 ground watch 1 | head -6
 
-step "8. How fast can a crashed subsystem be back? Supervisor restart delay set to 0"
+step "9. How fast can a crashed subsystem be back? Supervisor restart delay set to 0"
 quiet "slay -f satsup > /dev/null 2>&1; sleep 0.5; slay -f subsystem > /dev/null 2>&1; (./satsup -d 0 . > satsup0.log 2>&1 &); sleep 1.5"
 for _ in 1 2 3 4 5; do ground recover payload; sleep 0.5; done
 
-step "9. State at the end"
+step "10. State at the end"
 sat "cat /dev/csp/nodes"
 sat "cat /dev/csp/stats"
 sat "sudo slog2info -b cspd | tail -6"

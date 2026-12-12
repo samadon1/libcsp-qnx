@@ -31,6 +31,7 @@
 
 #include <pthread.h>
 #include <sched.h>
+#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -40,6 +41,7 @@
 /* libcsp only lets ports up to 16 be bound by default. */
 #define PORT_ECHO  10
 #define PORT_REPLY 11
+#define TIMEOUT_MS 200
 
 static uint64_t now_ns(void) {
 	struct timespec t;
@@ -92,10 +94,20 @@ static int run_echo(void) {
 	return 0;
 }
 
-static int run_flood(unsigned dst, int size, int seconds, int gap_us, uint8_t prio) {
-	uint64_t end = now_ns() + (uint64_t)seconds * 1000000000u;
+static volatile sig_atomic_t stop_flood;
+static long flood_rate; /* frames a second, 0 for as fast as it goes */
+
+static void on_term(int sig) {
+	(void)sig;
+	stop_flood = 1;
+}
+
+static int run_flood(unsigned addr, unsigned dst, int size, int seconds, int gap_us, long rate, uint8_t prio) {
+	uint64_t start = now_ns();
+	uint64_t end = start + (uint64_t)seconds * 1000000000u;
 	unsigned long sent = 0, nobuf = 0;
-	while (now_ns() < end) {
+	signal(SIGTERM, on_term); /* so that the rate is reported when the test ends */
+	while (now_ns() < end && !stop_flood) {
 		csp_packet_t * packet = csp_buffer_get(0);
 		if (packet == NULL) {
 			nobuf++;
@@ -109,8 +121,15 @@ static int run_flood(unsigned dst, int size, int seconds, int gap_us, uint8_t pr
 		if (gap_us > 0) {
 			usleep((useconds_t)gap_us);
 		}
+		/* A fixed rate, so that two transports can be given the same load. */
+		while (rate > 0 && !stop_flood && now_ns() < start + sent * (1000000000u / (uint64_t)rate)) {
+			sched_yield();
+		}
 	}
-	printf("flood: %lu frames in %d s (%lu/s), %lu waits for a buffer\n", sent, seconds, sent / (unsigned long)seconds, nobuf);
+	double took = (double)(now_ns() - start) / 1e9;
+	fprintf(stderr, "      flood from node %u: %lu frames handed to the transport in %.1f s, %.0f a second\n", addr, sent, took,
+		   took > 0 ? (double)sent / took : 0.0);
+	(void)nobuf;
 	return 0;
 }
 
@@ -126,7 +145,7 @@ static int run_ping(unsigned dst, long count, long warmup, int size, int gap_us,
 	if (sample == NULL) {
 		return 1;
 	}
-	long got = 0, lost = 0;
+	long got = 0, lost = 0, late = 0;
 	int ever = 0, silent = 0;
 	uint64_t started = 0;
 
@@ -147,17 +166,32 @@ static int run_ping(unsigned dst, long count, long warmup, int size, int gap_us,
 		uint64_t t0 = now_ns();
 		csp_sendto(prio, (uint16_t)dst, PORT_ECHO, PORT_REPLY, CSP_O_NONE, packet);
 
-		/* Skip late replies to requests we already gave up on. */
-		csp_packet_t * reply;
+		/* One deadline per request. A reply to an earlier request that we
+		 * gave up on is counted as late, not as lost for good. */
+		csp_packet_t * reply = NULL;
 		long seq = -1;
-		while ((reply = csp_recvfrom(&sock, 200)) != NULL) {
+		uint64_t t1;
+		while (1) {
+			t1 = now_ns();
+			uint64_t waited_ms = (t1 - t0) / 1000000u;
+			if (waited_ms >= TIMEOUT_MS) {
+				reply = NULL;
+				break;
+			}
+			reply = csp_recvfrom(&sock, (uint32_t)(TIMEOUT_MS - waited_ms));
+			t1 = now_ns();
+			if (reply == NULL) {
+				break;
+			}
 			memcpy(&seq, reply->data, sizeof(seq) < reply->length ? sizeof(seq) : reply->length);
 			csp_buffer_free(reply);
 			if (seq == i || (size_t)size < sizeof(seq)) {
 				break;
 			}
+			if (i >= 0 && seq >= 0) {
+				late++;
+			}
 		}
-		uint64_t t1 = now_ns();
 
 		if (reply != NULL) {
 			ever = 1;
@@ -205,20 +239,21 @@ static int run_ping(unsigned dst, long count, long warmup, int size, int gap_us,
 		sum += sample[i];
 	}
 	size_t n = (size_t)got;
-	if (lost >= 300) {
-		printf("%-22s %4d B  stopped after %ld lost round trips out of %ld:\n", label, size, lost, got + lost);
+	if (lost > 0) {
+		printf("%-22s %4d B  %ld of %ld round trips got no reply within %d ms%s; %ld of those replies came later. Times below are for the rest.\n",
+			   label, size, lost, got + lost, TIMEOUT_MS, lost >= 300 ? " (stopped there)" : "", late);
 	}
 	printf("%-22s %4d B  n %-7ld lost %-5ld min %7.1f  p50 %7.1f  p90 %7.1f  p99 %7.1f  p99.9 %8.1f  max %9.1f  mean %7.1f us  %7.0f rt/s\n",
 		   label, size, got, lost, sample[0] / 1000.0, percentile(sample, n, 50), percentile(sample, n, 90),
 		   percentile(sample, n, 99), percentile(sample, n, 99.9), sample[n - 1] / 1000.0, sum / (double)n / 1000.0,
-		   (double)count / elapsed);
+		   (double)got / elapsed);
 
 	if (csv != NULL) {
 		FILE * f = fopen(csv, "a");
 		if (f != NULL) {
 			fprintf(f, "%s,%d,%ld,%ld,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.0f\n", label, size, got, lost, sample[0] / 1000.0,
 					percentile(sample, n, 50), percentile(sample, n, 90), percentile(sample, n, 99),
-					percentile(sample, n, 99.9), sample[n - 1] / 1000.0, sum / (double)n / 1000.0, (double)count / elapsed);
+					percentile(sample, n, 99.9), sample[n - 1] / 1000.0, sum / (double)n / 1000.0, (double)got / elapsed);
 			fclose(f);
 		}
 	}
@@ -234,7 +269,7 @@ int main(int argc, char * argv[]) {
 	int addr = -1, dst = -1, size = 32, gap_us = 0, seconds = 5, thread_prio = 0, csp_prio = CSP_PRIO_NORM, route_inline = 0, opt;
 	long count = 10000, warmup = 500;
 
-	while ((opt = getopt(argc, argv, "t:a:d:n:s:w:i:o:T:P:c:l:Ih")) != -1) {
+	while ((opt = getopt(argc, argv, "t:a:d:n:s:w:i:o:T:P:c:l:Ihr:")) != -1) {
 		switch (opt) {
 			case 't': transport = optarg; break;
 			case 'a': addr = atoi(optarg); break;
@@ -243,6 +278,7 @@ int main(int argc, char * argv[]) {
 			case 's': size = atoi(optarg); break;
 			case 'w': warmup = atol(optarg); break;
 			case 'i': gap_us = atoi(optarg); break;
+			case 'r': flood_rate = atol(optarg); break;
 			case 'o': csv = optarg; break;
 			case 'T': seconds = atoi(optarg); break;
 			case 'P': thread_prio = atoi(optarg); break;
@@ -322,7 +358,7 @@ int main(int argc, char * argv[]) {
 		return 2;
 	}
 	if (strcmp(mode, "flood") == 0) {
-		return run_flood((unsigned)dst, size, seconds, gap_us, (uint8_t)csp_prio);
+		return run_flood((unsigned)addr, (unsigned)dst, size, seconds, gap_us, flood_rate, (uint8_t)csp_prio);
 	}
 	if (strcmp(mode, "ping") == 0) {
 		return run_ping((unsigned)dst, count, warmup, size, gap_us, (uint8_t)csp_prio, csv, label ? label : transport);
