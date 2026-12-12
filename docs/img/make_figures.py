@@ -1,213 +1,334 @@
 #!/usr/bin/env python3
-"""Draws the figures in docs/img. One style for all of them."""
-import sys, os
-OUT = sys.argv[1]
-INK, SEC, HAIR, SURF, CARD = "#1b1f23", "#5f6770", "#d5d9de", "#f7f8f9", "#ffffff"
-BLUE, BLUE_L = "#1f6fd0", "#e6f0fc"
-RED, RED_L = "#d23b3c", "#fdeceb"
-GREY, GREY_L = "#8a929b", "#eef0f2"
-AMBER_L, AMBER = "#fff3d6", "#9a6a00"
-FONT = "Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif"
-MONO = "ui-monospace, 'SF Mono', Menlo, Consolas, monospace"
+"""Draws the figures in docs/img.  Usage: make_figures.py <output-dir>
+
+One style for all four: white ground, ink lines, square corners, monospace
+for names that exist in the code.  Blue marks the cspd path, red a refusal
+or a failure, grey everything that is only context.
+"""
+import math, os, sys
+
+OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.dirname(os.path.abspath(__file__))
+INK, SEC, MUTE, HAIR, FILL = "#16191d", "#57606a", "#8c959f", "#d0d7de", "#f6f8fa"
+BLUE, BLUE_L = "#0b5fd3", "#e7f0fd"
+RED, RED_L = "#c62828", "#fdecea"
+AMBER, AMBER_L = "#8a5a00", "#fff4d4"
+SANS = "-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif"
+MONO = "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
+COL = {"ink": INK, "blue": BLUE, "red": RED, "grey": MUTE}
+
 
 class Fig:
     def __init__(s, w, h, title, sub):
         s.w, s.h, s.b = w, h, []
-        s.b.append(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" font-family="{FONT}">')
-        s.b.append('<defs>' + ''.join(
-            f'<marker id="a{n}" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="{c}"/></marker>'
-            for n, c in (("ink", INK), ("blue", BLUE), ("red", RED), ("grey", GREY))) +
-            f'<pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="{GREY_L}"/><line x1="0" y1="0" x2="0" y2="7" stroke="{GREY}" stroke-width="1.6" opacity=".55"/></pattern>'
-            '</defs>')
-        s.b.append(f'<rect width="{w}" height="{h}" rx="14" fill="{SURF}"/>')
-        s.t(40, 52, title, 23, INK, 700)
-        s.t(40, 80, sub, 15, SEC)
-    def t(s, x, y, txt, size=14, fill=INK, weight=400, anchor="start", mono=False, extra=""):
+        s.b.append(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" font-family="{SANS}">')
+        marks = "".join(
+            f'<marker id="a{n}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" '
+            f'markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M1 1.5L9 5L1 8.5z" fill="{c}"/></marker>'
+            for n, c in COL.items())
+        hatch = (f'<pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">'
+                 f'<rect width="6" height="6" fill="#fff"/><line x1="0" y1="0" x2="0" y2="6" stroke="{MUTE}" stroke-width="1.2"/></pattern>')
+        s.b.append(f"<defs>{marks}{hatch}</defs>")
+        s.b.append(f'<rect x=".5" y=".5" width="{w-1}" height="{h-1}" rx="6" fill="#fff" stroke="{HAIR}"/>')
+        s.t(32, 38, title, 17, INK, 650)
+        s.t(32, 60, sub, 13, SEC)
+
+    def t(s, x, y, txt, size=13, fill=INK, weight=400, anchor="start", mono=False):
         fam = f' font-family="{MONO}"' if mono else ""
         txt = txt.replace("&", "&amp;").replace("<", "&lt;")
-        s.b.append(f'<text x="{x}" y="{y}" font-size="{size}" fill="{fill}" font-weight="{weight}" text-anchor="{anchor}"{fam} {extra}>{txt}</text>')
-    def box(s, x, y, w, h, fill=CARD, stroke=HAIR, sw=1.5, rx=8, dash=""):
+        s.b.append(f'<text x="{x}" y="{y}" font-size="{size}" fill="{fill}" font-weight="{weight}" text-anchor="{anchor}"{fam}>{txt}</text>')
+
+    def box(s, x, y, w, h, fill="#fff", stroke=INK, sw=1.2, rx=3, dash=""):
         d = f' stroke-dasharray="{dash}"' if dash else ""
         s.b.append(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{rx}" fill="{fill}" stroke="{stroke}" stroke-width="{sw}"{d}/>')
-    def line(s, x1, y1, x2, y2, col="ink", sw=1.8, dash="", head=True, both=False):
-        c = {"ink": INK, "blue": BLUE, "red": RED, "grey": GREY}[col]
-        d = f' stroke-dasharray="{dash}"' if dash else ""
-        m = f' marker-end="url(#a{col})"' if head else ""
-        m += f' marker-start="url(#a{col})"' if both else ""
-        s.b.append(f'<line x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}" stroke="{c}" stroke-width="{sw}"{d}{m}/>')
-    def path(s, d, col="ink", sw=1.8, dash="", head=True):
-        c = {"ink": INK, "blue": BLUE, "red": RED, "grey": GREY}[col]
+
+    def path(s, pts, col="ink", sw=1.4, dash="", end=True, start=False):
+        d = "M" + " L".join(f"{x} {y}" for x, y in pts)
         ds = f' stroke-dasharray="{dash}"' if dash else ""
-        m = f' marker-end="url(#a{col})"' if head else ""
-        s.b.append(f'<path d="{d}" fill="none" stroke="{c}" stroke-width="{sw}"{ds}{m}/>')
-    def pill(s, x, y, txt, fill, ink, size=12.5, pad=10, weight=600):
-        w = len(txt) * size * 0.56 + 2 * pad
-        s.b.append(f'<rect x="{x}" y="{y - size - 4}" width="{w:.0f}" height="{size + 11}" rx="{(size + 11) / 2}" fill="{fill}"/>')
-        s.t(x + pad, y, txt, size, ink, weight)
-        return w
-    def cross(s, cx, cy, r=11):
-        s.b.append(f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="{RED}"/><path d="M{cx-4.5} {cy-4.5}L{cx+4.5} {cy+4.5}M{cx+4.5} {cy-4.5}L{cx-4.5} {cy+4.5}" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/>')
-    def tick(s, cx, cy, r=11):
-        s.b.append(f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="{BLUE}"/><path d="M{cx-5} {cy}L{cx-1.5} {cy+4}L{cx+5.5} {cy-4}" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>')
-    def raw(s, x): s.b.append(x)
+        m = (f' marker-end="url(#a{col})"' if end else "") + (f' marker-start="url(#a{col})"' if start else "")
+        s.b.append(f'<path d="{d}" fill="none" stroke="{COL[col]}" stroke-width="{sw}"{ds}{m}/>')
+
+    def num(s, cx, cy, n, col=INK):
+        s.b.append(f'<circle cx="{cx}" cy="{cy}" r="9.5" fill="{col}"/>')
+        s.t(cx, cy + 4.2, str(n), 11.5, "#fff", 700, "middle")
+
+    def cross(s, cx, cy, r=8):
+        s.b.append(f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="{RED}"/><path d="M{cx-3.2} {cy-3.2}L{cx+3.2} {cy+3.2}M{cx+3.2} {cy-3.2}L{cx-3.2} {cy+3.2}" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>')
+
+    def raw(s, x):
+        s.b.append(x)
+
     def save(s, name):
-        s.b.append('</svg>')
+        s.b.append("</svg>")
         open(os.path.join(OUT, name), "w").write("\n".join(s.b) + "\n")
 
-# ---------------------------------------------------------------- 1. architecture
-f = Fig(1200, 640, "One process per subsystem, one router, and the kernel in between",
-        "Every CSP frame is one QNX message. The kernel adds what a socket cannot carry.")
+
+def stack(f, x, y, w, layers, size=11):
+    """A small protocol stack, top layer first."""
+    for i, (txt, mono, fill) in enumerate(layers):
+        f.box(x, y + i * 24, w, 24, fill, HAIR, 1, 0)
+        f.t(x + w / 2, y + i * 24 + 16, txt, size, INK if fill != FILL else SEC, 400, "middle", mono)
+
+
+# ------------------------------------------------------------ 1. architecture
+f = Fig(1200, 640, "How the pieces fit",
+        "Each subsystem is its own process. Every CSP frame crosses the kernel as one message to cspd.")
+f.box(32, 84, 868, 420, "#fff", MUTE, 1, 4, "6 4")
+f.t(44, 104, "QNX 8.0 TARGET", 11, SEC, 650)
+f.box(932, 84, 236, 420, "#fff", MUTE, 1, 4, "6 4")
+f.t(944, 104, "LINUX HOST", 11, SEC, 650)
+
+# the tap reader
+f.box(56, 150, 112, 180, "#fff", MUTE, 1.2)
+f.t(68, 174, "csptap", 14, INK, 650, mono=True)
+f.t(68, 192, "no address", 12, SEC)
+stack(f, 64, 298, 96, [("read() only", True, FILL)])
+
 # subsystem processes
-names = [("Power", "address 17"), ("Attitude", "address 18"), ("Payload", "address 19")]
-for i, (n, a) in enumerate(names):
-    y = 150 + i * 96
-    f.box(48, y, 210, 70)
-    f.t(68, y + 30, n, 17, INK, 650)
-    f.t(68, y + 52, f"its own process · {a}", 13, SEC)
-    f.line(258, y + 35, 446, 282 if i == 1 else (y + 35 + (22 if i == 0 else -22) + (40 if i == 0 else -40)), "blue", both=True)
-f.t(292, 176, "write()  read()", 13, BLUE, 600, mono=True)
-f.t(292, 404, "one message per frame", 13, SEC)
+for x, name, addr in ((192, "power", 17), (332, "attitude", 18), (472, "payload", 19)):
+    f.box(x, 150, 124, 180)
+    f.t(x + 12, 174, name, 14, INK, 650, mono=True)
+    f.t(x + 12, 192, f"address {addr}", 12, SEC)
+    stack(f, x + 8, 250, 108, [("subsystem code", False, "#fff"), ("libcsp", True, "#fff"), ("csp_if_qnxbus", True, BLUE_L)])
+
 # cspd
-f.box(450, 150, 330, 262, BLUE_L, BLUE, 2)
-f.t(474, 186, "cspd", 22, INK, 700, mono=True)
-f.t(474, 210, "CSP router, a QNX resource manager", 13.5, SEC)
-for i, (p, d) in enumerate([("/dev/csp/bus", "frames in and out"), ("/dev/csp/tap", "every frame, read only"),
-                            ("/dev/csp/nodes", "who is on the bus"), ("/dev/csp/stats", "counters, as text")]):
-    y = 232 + i * 42
-    f.box(474, y, 282, 32, CARD, "#b9d2f2", 1.2, 6)
-    f.t(486, y + 21, p, 13, INK, 600, mono=True)
-    f.t(746, y + 21, d, 12, SEC, anchor="end")
-# ground
-f.box(942, 232, 210, 100)
-f.t(962, 264, "Ground station", 17, INK, 650)
-f.t(962, 286, "Linux, stock libcsp", 13, SEC)
-f.t(962, 306, "unmodified", 13, SEC)
-f.line(780, 282, 938, 282, "ink", both=True)
-f.t(859, 270, "UDP link", 13, INK, 600, anchor="middle")
-# tap reader
-f.box(942, 150, 210, 54, CARD, HAIR, 1.5, 8, "5 4")
-f.t(962, 174, "csptap", 14, INK, 600, mono=True)
-f.t(962, 192, "watches, cannot send", 12.5, SEC)
-f.line(942, 177, 786, 177, "grey", 1.4, "5 4", head=False)
-f.t(864, 168, "reads the tap", 12, SEC, anchor="middle")
-# kernel band
-f.box(48, 470, 1104, 122, "#1b1f23", "#1b1f23", 0, 10)
-f.t(72, 506, "QNX microkernel", 17, "#ffffff", 700)
-f.t(72, 528, "message passing", 13, "#aab3bd")
-items = [("Identity", "tells cspd which process sent", "each message, so an address", "cannot be forged"),
-         ("Priority", "runs cspd at the sender's priority", "for that message, so busy work", "cannot hold a frame up"),
-         ("Death", "closes a dead process's", "connection, so its address", "is free at once")]
-for i, (h, l1, l2, l3) in enumerate(items):
-    x = 300 + i * 290
-    f.raw(f'<rect x="{x}" y="488" width="3" height="86" fill="{BLUE}"/>')
-    f.t(x + 16, 506, h, 15, "#ffffff", 650)
-    for j, l in enumerate((l1, l2, l3)):
-        f.t(x + 16, 528 + j * 18, l, 12.8, "#c9d0d8")
-for x in (352, 615):
-    f.line(x, 470, x, 420, "blue", 1.6, "3 4")
+f.box(636, 150, 240, 180, "#fff", BLUE, 1.8)
+f.t(648, 174, "cspd", 15, INK, 700, mono=True)
+f.t(866, 174, "resource manager", 12, SEC, anchor="end")
+for i, (p, d) in enumerate((("/dev/csp/bus", "frames, read and write"), ("/dev/csp/tap", "every frame, read"),
+                            ("/dev/csp/nodes", "who is attached"), ("/dev/csp/stats", "counters"))):
+    y = 186 + i * 28
+    f.box(644, y, 224, 24, BLUE_L, "#b6d0f5", 1, 2)
+    f.t(652, y + 16, p, 11.5, INK, 600, mono=True)
+    f.t(862, y + 16, d, 11, SEC, anchor="end")
+f.box(644, 300, 224, 24, "#fff", HAIR, 1, 2)
+f.t(652, 316, "libcsp router", 11.5, INK, 400)
+f.t(862, 316, "UDP", 11.5, INK, 600, "end", True)
+
+# kernel band and the message path through it
+f.box(56, 372, 820, 108, FILL, INK, 1.2)
+f.t(68, 466, "QNX microkernel", 13, INK, 650)
+f.t(182, 466, "synchronous message passing: MsgSend, MsgReceive, MsgReply", 12, SEC)
+f.path([(254, 404), (756, 404)], "blue", 1.6, end=False)
+for x in (254, 394, 534):
+    f.path([(x, 404), (x, 332)], "blue", 1.6)
+    f.raw(f'<circle cx="{x}" cy="404" r="2.6" fill="{BLUE}"/>')
+f.path([(756, 404), (756, 332)], "blue", 1.6)
+f.t(645, 396, "write()  read()", 11.5, BLUE, 600, "middle", True)
+f.path([(700, 332), (700, 428), (112, 428), (112, 332)], "grey", 1.3, "4 3")
+f.t(182, 444, "copy of every frame", 11.5, SEC)
+
+# ground station
+f.box(956, 150, 188, 180)
+f.t(968, 174, "gs", 14, INK, 650, mono=True)
+f.t(968, 192, "ground station", 12, SEC)
+stack(f, 964, 250, 172, [("ground software", False, "#fff"), ("libcsp, unmodified", False, "#fff"), ("UDP", True, FILL)])
+f.path([(876, 313), (964, 313)], "ink", 1.4, start=True)
+f.raw('<rect x="878" y="290" width="76" height="16" fill="#fff"/>')
+f.t(916, 302, "CSP over UDP", 11, INK, 600, "middle")
+
+# numbered notes
+f.num(270, 352, 1); f.num(772, 352, 2); f.num(596, 150, 3)
+for i, (head, l1, l2) in enumerate((
+        ("Identity", "The kernel tells cspd which process sent each", "message. A forged source address gets EPERM."),
+        ("Priority", "cspd handles each message at its sender's", "priority, so lower priority work cannot delay it."),
+        ("Death", "When a process dies the kernel closes its", "connection, and its address is free at once."))):
+    x = 32 + i * 388
+    f.num(x + 10, 540, i + 1)
+    f.t(x + 28, 545, head, 13.5, INK, 650)
+    f.t(x + 28, 566, l1, 12.5, SEC)
+    f.t(x + 28, 584, l2, 12.5, SEC)
 f.save("architecture.svg")
 
-# ---------------------------------------------------------------- 2. priority under load
-f = Fig(1200, 600, "A busy CPU, and two ways to carry an urgent frame",
-        "One CPU, kept busy by work at priority 20. Two nodes at priority 30 exchange frames. Emulated QNX 8.0.")
-def panel(x, title, tag, good):
-    f.box(x, 108, 540, 452, CARD, HAIR, 1.5, 10)
-    f.t(x + 24, 144, title, 18, INK, 700)
-    f.t(x + 24, 166, tag, 13, SEC)
-    for i, (lab, y) in enumerate((("priority 30", 210), ("priority 20", 300), ("priority 10", 390))):
-        f.t(x + 24, y + 28, lab, 12.5, SEC)
-        f.raw(f'<line x1="{x+110}" y1="{y+54}" x2="{x+516}" y2="{y+54}" stroke="{HAIR}" stroke-width="1"/>')
-    return x
-x = panel(40, "libcsp's ZeroMQ hub", "The broker is an ordinary process at the default priority.", False)
-f.box(x + 118, 216, 96, 36, GREY_L, GREY, 1.4, 6); f.t(x + 166, 239, "Node A", 13, INK, 600, "middle")
-f.box(x + 412, 216, 96, 36, GREY_L, GREY, 1.4, 6); f.t(x + 460, 239, "Node B", 13, INK, 600, "middle")
-f.box(x + 118, 306, 390, 36, AMBER_L, "#e2b84a", 1.4, 6); f.t(x + 313, 329, "busy work, never yields", 13, AMBER, 600, "middle")
-f.raw(f'<rect x="{x+252}" y="396" width="122" height="36" rx="6" fill="url(#hatch)" stroke="{GREY}" stroke-width="1.4"/>')
-f.t(x + 313, 419, "broker", 13, INK, 600, "middle")
-f.path(f"M {x+166} 252 L {x+166} 414 L {x+246} 414", "red", 1.8)
-f.cross(x + 313, 372)
-f.t(x + 332, 377, "waits behind the busy work", 12.5, RED, 600)
-f.path(f"M {x+378} 414 L {x+460} 414 L {x+460} 258", "grey", 1.6, "4 4")
-f.box(x + 24, 478, 492, 58, RED_L, RED_L, 0, 8)
-f.t(x + 44, 503, "No frame delivered", 16, RED, 700)
-f.t(x + 44, 523, "0 replies in 25 tries, until someone raises the broker by hand", 12.5, INK)
-x = panel(620, "cspd on QNX", "The router has no priority of its own to get wrong.", True)
-f.box(x + 118, 216, 96, 36, BLUE_L, BLUE, 1.4, 6); f.t(x + 166, 239, "Node A", 13, INK, 600, "middle")
-f.box(x + 252, 216, 122, 36, BLUE, BLUE, 1.4, 6); f.t(x + 313, 239, "cspd, at 30", 13, "#fff", 650, "middle")
-f.box(x + 412, 216, 96, 36, BLUE_L, BLUE, 1.4, 6); f.t(x + 460, 239, "Node B", 13, INK, 600, "middle")
-f.line(x + 216, 234, x + 248, 234, "blue", 1.8)
-f.line(x + 376, 234, x + 408, 234, "blue", 1.8)
-f.box(x + 118, 306, 390, 36, AMBER_L, "#e2b84a", 1.4, 6); f.t(x + 313, 329, "busy work, never yields", 13, AMBER, 600, "middle")
-f.raw(f'<rect x="{x+252}" y="396" width="122" height="36" rx="6" fill="none" stroke="{GREY}" stroke-width="1.3" stroke-dasharray="4 4"/>')
-f.t(x + 313, 419, "cspd, idle at 10", 12.5, SEC, 500, "middle")
-f.path(f"M {x+313} 396 L {x+313} 258", "blue", 1.6, "3 4")
-f.t(x + 322, 366, "the kernel lifts it to the", 12.5, BLUE, 600)
-f.t(x + 322, 383, "sender's priority", 12.5, BLUE, 600)
-f.box(x + 24, 478, 492, 58, BLUE_L, BLUE_L, 0, 8)
-f.t(x + 44, 503, "20.8 µs median, nothing lost", 16, BLUE, 700)
-f.t(x + 44, 523, "the same as on an idle machine (21.0 µs), with nothing configured", 12.5, INK)
+
+# ------------------------------------------------------------ 2. scheduling timeline
+f = Fig(1200, 600, "Who gets the CPU when a frame is sent",
+        "One CPU. Work at priority 20 never yields. Node A, at priority 30, sends a frame to node B. Time runs left to right, not to scale.")
+X0, LANE = 250, 34
+
+
+def lanes(y, title, names):
+    f.t(32, y - 14, title, 14, INK, 650)
+    for i, (name, pr) in enumerate(names):
+        ly = y + i * LANE
+        f.raw(f'<line x1="32" y1="{ly + LANE}" x2="950" y2="{ly + LANE}" stroke="{HAIR}"/>')
+        f.t(32, ly + 22, name, 12.5, INK, 600, mono=True)
+        f.t(236, ly + 22, pr, 11.5, SEC, anchor="end")
+    f.raw(f'<line x1="{X0}" y1="{y}" x2="{X0}" y2="{y + len(names) * LANE}" stroke="{INK}" stroke-width="1.2"/>')
+
+
+def run(y, lane, a, b, fill, stroke, label="", ink=INK):
+    ly = y + lane * LANE + 7
+    f.box(X0 + a, ly, b - a, 20, fill, stroke, 1.1, 2)
+    if label:
+        f.t(X0 + (a + b) / 2, ly + 14, label, 11, ink, 600, "middle")
+
+
+def wait(y, lane, a, b, label):
+    ly = y + lane * LANE + 17
+    f.raw(f'<line x1="{X0 + a}" y1="{ly}" x2="{X0 + b}" y2="{ly}" stroke="{MUTE}" stroke-width="1.2" stroke-dasharray="2 4"/>')
+    f.t(X0 + a + 10, ly - 6, label, 11, SEC)
+
+
+# --- hub
+Y = 118
+lanes(Y, "libcsp's ZeroMQ hub", (("node A", "30"), ("node B", "30"), ("busy work", "20"), ("zmq broker", "10")))
+run(Y, 2, 0, 110, AMBER_L, "#d9a520")
+run(Y, 0, 110, 170, "#fff", INK, "send")
+run(Y, 2, 170, 700, AMBER_L, "#d9a520", "runs for the rest of the test", AMBER)
+wait(Y, 0, 170, 700, "blocked, waiting for the reply")
+wait(Y, 1, 0, 700, "blocked, waiting for a frame")
+f.raw(f'<rect x="{X0 + 170}" y="{Y + 3 * LANE + 7}" width="530" height="20" rx="2" fill="url(#hatch)" stroke="{MUTE}" stroke-width="1.1"/>')
+f.raw(f'<rect x="{X0 + 330}" y="{Y + 3 * LANE + 9}" width="210" height="16" fill="#fff"/>')
+f.t(X0 + 435, Y + 3 * LANE + 21, "holds the frame, ready, never runs", 11, INK, 600, "middle")
+f.path([(X0 + 170, Y + 27), (X0 + 170, Y + 3 * LANE + 7)], "red", 1.3)
+f.box(970, Y, 198, 4 * LANE, RED_L, RED_L, 0, 3)
+f.t(984, Y + 30, "0 of 25", 20, RED, 700)
+f.t(984, Y + 52, "pings answered", 12.5, INK)
+f.t(984, Y + 82, "The broker has to be raised", 11.5, SEC)
+f.t(984, Y + 98, "above the busy work by hand.", 11.5, SEC)
+
+# --- cspd
+Y = 344
+lanes(Y, "cspd on QNX", (("node A", "30"), ("node B", "30"), ("cspd", "10, runs at 30"), ("busy work", "20")))
+run(Y, 3, 0, 110, AMBER_L, "#d9a520")
+run(Y, 0, 110, 170, "#fff", INK, "send")
+run(Y, 2, 170, 240, BLUE, BLUE, "switch", "#fff")
+run(Y, 1, 240, 310, "#fff", INK, "reply")
+run(Y, 2, 310, 380, BLUE, BLUE, "switch", "#fff")
+run(Y, 0, 380, 440, "#fff", INK, "done")
+run(Y, 3, 440, 700, AMBER_L, "#d9a520", "resumes", AMBER)
+wait(Y, 1, 0, 240, "blocked, waiting for a frame")
+for x, a, b in ((170, 0, 2), (240, 2, 1), (310, 1, 2), (380, 2, 0)):
+    ya, yb = Y + a * LANE + 17, Y + b * LANE + 17
+    f.path([(X0 + x, ya + (10 if b > a else -10)), (X0 + x, yb + (-10 if b > a else 10))], "blue", 1.3)
+f.raw(f'<path d="M{X0 + 110} {Y + 4 * LANE + 14}v6h330v-6" fill="none" stroke="{INK}" stroke-width="1.1"/>')
+f.t(X0 + 275, Y + 4 * LANE + 38, "one round trip", 11.5, SEC, anchor="middle")
+f.t(X0 + 452, Y + 2 * LANE + 21, "the kernel lends cspd the sender's priority", 11.5, BLUE, 600)
+f.box(970, Y, 198, 4 * LANE, BLUE_L, BLUE_L, 0, 3)
+f.t(984, Y + 30, "20.8 µs", 20, BLUE, 700)
+f.t(984, Y + 52, "median round trip, 0 lost", 12.5, INK)
+f.t(984, Y + 82, "21.0 µs on an idle machine.", 11.5, SEC)
+f.t(984, Y + 98, "Nothing was configured.", 11.5, SEC)
+f.t(32, 572, "Measured on the QNX 8.0 quick start image under QEMU. Log: results/qnx-x86_64/bench/bench.log", 11.5, SEC)
 f.save("priority.svg")
 
-# ---------------------------------------------------------------- 3. forged answer
-f = Fig(1200, 560, "Who answered the question?",
-        "Node 17 asks node 18 how much memory it has free. Node 23 sends answers of its own. 200 questions.")
-def trio(x, title, tag):
-    f.box(x, 108, 540, 412, CARD, HAIR, 1.5, 10)
-    f.t(x + 24, 144, title, 18, INK, 700)
-    f.t(x + 24, 166, tag, 13, SEC)
-    f.box(x + 24, 220, 120, 60); f.t(x + 84, 246, "Node 17", 15, INK, 650, "middle"); f.t(x + 84, 266, "asks", 12.5, SEC, anchor="middle")
-    f.box(x + 396, 196, 120, 54); f.t(x + 456, 220, "Node 18", 15, INK, 650, "middle"); f.t(x + 456, 238, "was asked", 12.5, SEC, anchor="middle")
-    f.box(x + 396, 300, 120, 54, RED_L, RED, 1.5); f.t(x + 456, 324, "Node 23", 15, INK, 650, "middle"); f.t(x + 456, 342, "was not", 12.5, RED, 600, "middle")
-x = 40
-trio(x, "libcsp's ZeroMQ hub", "A reply is matched to a request by port alone.")
-f.box(x + 222, 196, 96, 158, GREY_L, GREY, 1.4); f.t(x + 270, 280, "hub", 14, INK, 600, "middle")
-f.line(x + 146, 236, x + 218, 236, "ink", 1.6); f.line(x + 320, 216, x + 392, 216, "ink", 1.6)
-f.line(x + 392, 234, x + 320, 234, "grey", 1.6, "4 4"); 
-f.line(x + 392, 327, x + 320, 327, "red", 2)
-f.line(x + 218, 262, x + 146, 262, "red", 2)
-f.t(x + 182, 228, "free?", 12, SEC, anchor="middle"); f.t(x + 182, 280, "12345", 12, RED, 600, "middle", True)
-f.box(x + 24, 424, 492, 72, RED_L, RED_L, 0, 8)
-f.t(x + 44, 453, "197 false answers believed", 17, RED, 700)
-f.t(x + 44, 476, "3 true answers. Node 23 used its own address and an ordinary send.", 12.5, INK)
-x = 620
-trio(x, "cspd -S 16", "The router knows who sent each frame, and whom node 17 asked.")
-f.box(x + 222, 196, 96, 158, BLUE_L, BLUE, 2); f.t(x + 270, 280, "cspd", 15, INK, 700, "middle", True)
-f.line(x + 146, 236, x + 218, 236, "ink", 1.6); f.line(x + 320, 216, x + 392, 216, "ink", 1.6)
-f.line(x + 392, 234, x + 320, 234, "blue", 2)
-f.line(x + 218, 262, x + 146, 262, "blue", 2)
-f.line(x + 392, 327, x + 336, 327, "red", 2)
-f.cross(x + 320, 327)
-f.t(x + 270, 380, "EACCES", 12.5, RED, 700, "middle", True)
-f.t(x + 270, 397, "17 did not ask 23", 12, RED, 600, "middle")
-f.t(x + 182, 228, "free?", 12, SEC, anchor="middle"); f.t(x + 182, 280, "true", 12, BLUE, 600, "middle")
-f.box(x + 24, 424, 492, 72, BLUE_L, BLUE_L, 0, 8)
-f.t(x + 44, 453, "200 true answers of 200", 17, BLUE, 700)
-f.t(x + 44, 476, "Every frame from node 23 refused, counted and logged with its name.", 12.5, INK)
+
+# ------------------------------------------------------------ 3. forged answer, as sequences
+f = Fig(1200, 600, "Who answered the question",
+        "Node 17 asks node 18 for its free memory, 200 times. Node 23, which nobody asked, sends answers of its own.")
+
+
+def seq(x0, title, sub, router, good):
+    f.t(x0, 104, title, 14, INK, 650, mono=good)
+    f.t(x0, 123, sub, 12.5, SEC)
+    xs = {"17": x0 + 60, "r": x0 + 220, "18": x0 + 380, "23": x0 + 490}
+    for k, lab, w in (("17", "node 17", 92), ("r", router, 92), ("18", "node 18", 92), ("23", "node 23", 92)):
+        x = xs[k]
+        stroke = BLUE if (k == "r" and good) else (RED if k == "23" else INK)
+        f.box(x - w / 2, 146, w, 30, BLUE_L if (k == "r" and good) else ("#fff"), stroke, 1.3)
+        f.t(x, 166, lab, 12.5, INK, 650, "middle", True)
+        f.raw(f'<line x1="{x}" y1="176" x2="{x}" y2="468" stroke="{MUTE}" stroke-width="1" stroke-dasharray="3 4"/>')
+    f.t(xs["17"], 194, "asks", 11, SEC, anchor="middle")
+    f.t(xs["18"], 194, "was asked", 11, SEC, anchor="middle")
+    f.t(xs["23"], 194, "was not", 11, RED, 600, "middle")
+    return xs
+
+
+def msg(xa, xb, y, col, label, dash="", below=""):
+    f.path([(xa, y), (xb, y)], col, 1.4, dash)
+    f.t((xa + xb) / 2, y - 7, label, 11.5, COL[col] if col != "ink" else INK, 600 if col != "grey" else 400, "middle")
+    if below:
+        f.t((xa + xb) / 2, y + 16, below, 11, SEC, anchor="middle")
+
+
+# hub
+x0 = 32
+xs = seq(x0, "libcsp's ZeroMQ hub", "A reply is matched to its request by port number alone.", "hub", False)
+msg(xs["17"], xs["r"], 226, "ink", "free memory?")
+msg(xs["r"], xs["18"], 244, "ink", "")
+msg(xs["23"], xs["r"], 300, "red", "")
+f.t((xs["r"] + xs["18"]) / 2, 293, "to 17's reply port", 11.5, RED, 600, "middle")
+msg(xs["r"], xs["17"], 318, "red", "12345", below="taken as node 18's answer")
+msg(xs["18"], xs["r"], 396, "grey", "true answer", "5 3")
+msg(xs["r"], xs["17"], 414, "grey", "", "5 3", below="arrives after, not used")
+f.box(x0, 492, 548, 56, RED_L, RED_L, 0, 3)
+f.t(x0 + 16, 517, "197 of 200", 18, RED, 700)
+f.t(x0 + 122, 517, "answers believed were node 23's", 13, INK)
+f.t(x0 + 16, 537, "Node 23 used its own address and an ordinary send. 3 true answers got through.", 11.5, SEC)
+
+# cspd
+x0 = 620
+xs = seq(x0, "cspd -S 16", "The router knows who sent each frame, and whom node 17 asked.", "cspd", True)
+msg(xs["17"], xs["r"], 226, "ink", "free memory?")
+msg(xs["r"], xs["18"], 244, "ink", "")
+f.t(xs["r"] + 10, 266, "notes: 17 asked 18", 11, BLUE, 600)
+msg(xs["23"], xs["r"] + 10, 300, "red", "")
+f.t((xs["r"] + xs["18"]) / 2, 293, "to 17's reply port", 11.5, RED, 600, "middle")
+f.cross(xs["r"], 300)
+msg(xs["r"] + 10, xs["23"], 324, "red", "", "5 3")
+f.t((xs["18"] + xs["23"]) / 2, 342, "EACCES", 11.5, RED, 600, "middle", True)
+f.t(xs["r"] + 12, 342, "refused, counted, logged", 11, SEC)
+msg(xs["18"], xs["r"], 396, "blue", "true answer")
+msg(xs["r"], xs["17"], 414, "blue", "", below="delivered")
+f.box(x0, 492, 548, 56, BLUE_L, BLUE_L, 0, 3)
+f.t(x0 + 16, 517, "200 of 200", 18, BLUE, 700)
+f.t(x0 + 122, 517, "answers were true", 13, INK)
+f.t(x0 + 16, 537, "The reply check is opt in and has limits, listed in docs/CSPD.md.", 11.5, SEC)
+f.t(32, 578, "Log: results/qnx-x86_64/trustcheck.log", 11.5, SEC)
 f.save("forged-answer.svg")
 
-# ---------------------------------------------------------------- 4. latency chart
-f = Fig(1200, 520, "Round trip between two processes",
-        "Median, microseconds, 64 byte payload, one emulated CPU. Same libcsp, same test program, three transports.")
-def bars(x, title, rows, scale, note):
-    f.t(x, 136, title, 16, INK, 700)
-    f.t(x, 157, note, 12.5, SEC)
-    for i, (lab, val, txt, col, lcol) in enumerate(rows):
-        y = 190 + i * 78
-        f.t(x + 10, y + 16, lab, 14, INK, 600)
-        if val is None:
-            f.raw(f'<rect x="{x}" y="{y+28}" width="{460}" height="22" rx="4" fill="none" stroke="{RED}" stroke-width="1.3" stroke-dasharray="4 4"/>')
-            f.cross(x + 16, y + 39, 8)
-            f.t(x + 32, y + 44, txt, 13, RED, 650)
-        else:
-            w = max(4, val * scale)
-            f.raw(f'<path d="M{x} {y+28}h{w-4:.1f}a4 4 0 0 1 4 4v14a4 4 0 0 1 -4 4h-{w-4:.1f}z" fill="{col}"/>')
-            f.t(x + w + 10, y + 44, txt, 14, INK, 650)
-    f.raw(f'<line x1="{x}" y1="182" x2="{x}" y2="{190+3*78-18}" stroke="{INK}" stroke-width="1.2"/>')
-s = 400 / 1522
-bars(60, "Quiet machine", [("cspd", 21.0, "21", BLUE, BLUE), ("UDP loopback", 195, "195", GREY, GREY), ("ZeroMQ hub", 1522, "1,522", GREY, GREY)], s,
-     "36,000 round trips a second through cspd")
-bars(650, "CPU kept busy by lower priority work", [("cspd", 20.8, "20.8", BLUE, BLUE), ("UDP loopback", 357, "357", GREY, GREY), ("ZeroMQ hub", None, "nothing delivered", RED, RED)], s,
-     "same scale as the left panel")
-f.t(60, 478, "The hub is libcsp's stock proxy at default settings. Over local sockets with its broker raised by hand it reaches 702 quiet and 3,638 busy. Figures from results/qnx-x86_64/bench/bench.log.", 12.5, SEC)
+
+# ------------------------------------------------------------ 4. latency, log scale
+f = Fig(1200, 430, "Round trip between two processes",
+        "Median, microseconds, log scale. 64 byte payload, one emulated CPU, the same libcsp and the same test program on every row.")
+AX0, AX1, LO, HI = 330, 1010, 10, 10000
+
+
+def px(v):
+    return AX0 + (math.log10(v) - math.log10(LO)) / (math.log10(HI) - math.log10(LO)) * (AX1 - AX0)
+
+
+TOP, ROW = 128, 56
+rows = (("cspd", "QNX messages", 21, 20.8, True),
+        ("UDP loopback", "libcsp's UDP interface", 195, 357, False),
+        ("ZeroMQ hub, tuned", "local sockets, broker raised by hand", 702, 3638, False),
+        ("ZeroMQ hub", "libcsp's stock proxy, default settings", 1522, None, False))
+for v in (10, 100, 1000, 10000):
+    f.raw(f'<line x1="{px(v):.1f}" y1="{TOP - 14}" x2="{px(v):.1f}" y2="{TOP + len(rows) * ROW - 10}" stroke="{HAIR}"/>')
+    f.t(px(v), TOP + len(rows) * ROW + 8, f"{v:,}", 11.5, SEC, anchor="middle")
+for d in (1, 2, 3):
+    for m in (2, 5):
+        v = m * 10 ** d
+        f.raw(f'<line x1="{px(v):.1f}" y1="{TOP - 14}" x2="{px(v):.1f}" y2="{TOP + len(rows) * ROW - 10}" stroke="#eaeef2"/>')
+f.t(AX1 + 30, TOP + len(rows) * ROW + 8, "µs", 11.5, SEC)
+for i, (name, note, quiet, busy, ours) in enumerate(rows):
+    y = TOP + i * ROW + 14
+    col = BLUE if ours else INK
+    f.t(32, y + 1, name, 13.5, INK, 650)
+    f.t(32, y + 18, note, 11.5, SEC)
+    xq = px(quiet)
+    if busy is not None:
+        xb = px(busy)
+        if abs(xb - xq) > 14:
+            f.raw(f'<line x1="{xq:.1f}" y1="{y}" x2="{xb:.1f}" y2="{y}" stroke="{col}" stroke-width="1.4"/>')
+        f.raw(f'<circle cx="{xb:.1f}" cy="{y}" r="6" fill="{col}"/>')
+    else:
+        f.raw(f'<line x1="{xq:.1f}" y1="{y}" x2="{AX1}" y2="{y}" stroke="{RED}" stroke-width="1.4" stroke-dasharray="4 4"/>')
+        f.cross(AX1, y)
+        f.t(AX1 + 16, y + 4, "nothing delivered", 12, RED, 650)
+    f.raw(f'<circle cx="{xq:.1f}" cy="{y}" r="5.3" fill="#fff" stroke="{col}" stroke-width="1.8"/>')
+    if busy is None:
+        f.t(xq, y - 12, f"{quiet:,}", 12, INK, 600, "middle")
+    elif abs(px(busy) - xq) <= 14:
+        f.t(xq + 14, y + 4, f"{quiet} quiet, {busy} busy", 12, INK, 600)
+    else:
+        f.t(xq, y - 12, f"{quiet:,}", 12, INK, 600, "middle")
+        f.t(px(busy), y - 12, f"{busy:,}", 12, INK, 600, "middle")
+# legend
+ly = 392
+f.raw(f'<circle cx="38" cy="{ly}" r="5.3" fill="#fff" stroke="{INK}" stroke-width="1.8"/>')
+f.t(52, ly + 4, "quiet machine", 12, INK)
+f.raw(f'<circle cx="160" cy="{ly}" r="6" fill="{INK}"/>')
+f.t(174, ly + 4, "CPU kept busy by lower priority work", 12, INK)
+f.t(1168, ly + 4, "QNX 8.0 quick start image under QEMU. Log: results/qnx-x86_64/bench/bench.log", 11.5, SEC, anchor="end")
 f.save("latency.svg")
-print("ok")

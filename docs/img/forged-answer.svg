@@ -1,57 +1,82 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 560" width="1200" height="560" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
-<defs><marker id="aink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1b1f23"/></marker><marker id="ablue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1f6fd0"/></marker><marker id="ared" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#d23b3c"/></marker><marker id="agrey" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8a929b"/></marker><pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="#eef0f2"/><line x1="0" y1="0" x2="0" y2="7" stroke="#8a929b" stroke-width="1.6" opacity=".55"/></pattern></defs>
-<rect width="1200" height="560" rx="14" fill="#f7f8f9"/>
-<text x="40" y="52" font-size="23" fill="#1b1f23" font-weight="700" text-anchor="start" >Who answered the question?</text>
-<text x="40" y="80" font-size="15" fill="#5f6770" font-weight="400" text-anchor="start" >Node 17 asks node 18 how much memory it has free. Node 23 sends answers of its own. 200 questions.</text>
-<rect x="40" y="108" width="540" height="412" rx="10" fill="#ffffff" stroke="#d5d9de" stroke-width="1.5"/>
-<text x="64" y="144" font-size="18" fill="#1b1f23" font-weight="700" text-anchor="start" >libcsp's ZeroMQ hub</text>
-<text x="64" y="166" font-size="13" fill="#5f6770" font-weight="400" text-anchor="start" >A reply is matched to a request by port alone.</text>
-<rect x="64" y="220" width="120" height="60" rx="8" fill="#ffffff" stroke="#d5d9de" stroke-width="1.5"/>
-<text x="124" y="246" font-size="15" fill="#1b1f23" font-weight="650" text-anchor="middle" >Node 17</text>
-<text x="124" y="266" font-size="12.5" fill="#5f6770" font-weight="400" text-anchor="middle" >asks</text>
-<rect x="436" y="196" width="120" height="54" rx="8" fill="#ffffff" stroke="#d5d9de" stroke-width="1.5"/>
-<text x="496" y="220" font-size="15" fill="#1b1f23" font-weight="650" text-anchor="middle" >Node 18</text>
-<text x="496" y="238" font-size="12.5" fill="#5f6770" font-weight="400" text-anchor="middle" >was asked</text>
-<rect x="436" y="300" width="120" height="54" rx="8" fill="#fdeceb" stroke="#d23b3c" stroke-width="1.5"/>
-<text x="496" y="324" font-size="15" fill="#1b1f23" font-weight="650" text-anchor="middle" >Node 23</text>
-<text x="496" y="342" font-size="12.5" fill="#d23b3c" font-weight="600" text-anchor="middle" >was not</text>
-<rect x="262" y="196" width="96" height="158" rx="8" fill="#eef0f2" stroke="#8a929b" stroke-width="1.4"/>
-<text x="310" y="280" font-size="14" fill="#1b1f23" font-weight="600" text-anchor="middle" >hub</text>
-<line x1="186" y1="236" x2="258" y2="236" stroke="#1b1f23" stroke-width="1.6" marker-end="url(#aink)"/>
-<line x1="360" y1="216" x2="432" y2="216" stroke="#1b1f23" stroke-width="1.6" marker-end="url(#aink)"/>
-<line x1="432" y1="234" x2="360" y2="234" stroke="#8a929b" stroke-width="1.6" stroke-dasharray="4 4" marker-end="url(#agrey)"/>
-<line x1="432" y1="327" x2="360" y2="327" stroke="#d23b3c" stroke-width="2" marker-end="url(#ared)"/>
-<line x1="258" y1="262" x2="186" y2="262" stroke="#d23b3c" stroke-width="2" marker-end="url(#ared)"/>
-<text x="222" y="228" font-size="12" fill="#5f6770" font-weight="400" text-anchor="middle" >free?</text>
-<text x="222" y="280" font-size="12" fill="#d23b3c" font-weight="600" text-anchor="middle" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" >12345</text>
-<rect x="64" y="424" width="492" height="72" rx="8" fill="#fdeceb" stroke="#fdeceb" stroke-width="0"/>
-<text x="84" y="453" font-size="17" fill="#d23b3c" font-weight="700" text-anchor="start" >197 false answers believed</text>
-<text x="84" y="476" font-size="12.5" fill="#1b1f23" font-weight="400" text-anchor="start" >3 true answers. Node 23 used its own address and an ordinary send.</text>
-<rect x="620" y="108" width="540" height="412" rx="10" fill="#ffffff" stroke="#d5d9de" stroke-width="1.5"/>
-<text x="644" y="144" font-size="18" fill="#1b1f23" font-weight="700" text-anchor="start" >cspd -S 16</text>
-<text x="644" y="166" font-size="13" fill="#5f6770" font-weight="400" text-anchor="start" >The router knows who sent each frame, and whom node 17 asked.</text>
-<rect x="644" y="220" width="120" height="60" rx="8" fill="#ffffff" stroke="#d5d9de" stroke-width="1.5"/>
-<text x="704" y="246" font-size="15" fill="#1b1f23" font-weight="650" text-anchor="middle" >Node 17</text>
-<text x="704" y="266" font-size="12.5" fill="#5f6770" font-weight="400" text-anchor="middle" >asks</text>
-<rect x="1016" y="196" width="120" height="54" rx="8" fill="#ffffff" stroke="#d5d9de" stroke-width="1.5"/>
-<text x="1076" y="220" font-size="15" fill="#1b1f23" font-weight="650" text-anchor="middle" >Node 18</text>
-<text x="1076" y="238" font-size="12.5" fill="#5f6770" font-weight="400" text-anchor="middle" >was asked</text>
-<rect x="1016" y="300" width="120" height="54" rx="8" fill="#fdeceb" stroke="#d23b3c" stroke-width="1.5"/>
-<text x="1076" y="324" font-size="15" fill="#1b1f23" font-weight="650" text-anchor="middle" >Node 23</text>
-<text x="1076" y="342" font-size="12.5" fill="#d23b3c" font-weight="600" text-anchor="middle" >was not</text>
-<rect x="842" y="196" width="96" height="158" rx="8" fill="#e6f0fc" stroke="#1f6fd0" stroke-width="2"/>
-<text x="890" y="280" font-size="15" fill="#1b1f23" font-weight="700" text-anchor="middle" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" >cspd</text>
-<line x1="766" y1="236" x2="838" y2="236" stroke="#1b1f23" stroke-width="1.6" marker-end="url(#aink)"/>
-<line x1="940" y1="216" x2="1012" y2="216" stroke="#1b1f23" stroke-width="1.6" marker-end="url(#aink)"/>
-<line x1="1012" y1="234" x2="940" y2="234" stroke="#1f6fd0" stroke-width="2" marker-end="url(#ablue)"/>
-<line x1="838" y1="262" x2="766" y2="262" stroke="#1f6fd0" stroke-width="2" marker-end="url(#ablue)"/>
-<line x1="1012" y1="327" x2="956" y2="327" stroke="#d23b3c" stroke-width="2" marker-end="url(#ared)"/>
-<circle cx="940" cy="327" r="11" fill="#d23b3c"/><path d="M935.5 322.5L944.5 331.5M944.5 322.5L935.5 331.5" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/>
-<text x="890" y="380" font-size="12.5" fill="#d23b3c" font-weight="700" text-anchor="middle" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" >EACCES</text>
-<text x="890" y="397" font-size="12" fill="#d23b3c" font-weight="600" text-anchor="middle" >17 did not ask 23</text>
-<text x="802" y="228" font-size="12" fill="#5f6770" font-weight="400" text-anchor="middle" >free?</text>
-<text x="802" y="280" font-size="12" fill="#1f6fd0" font-weight="600" text-anchor="middle" >true</text>
-<rect x="644" y="424" width="492" height="72" rx="8" fill="#e6f0fc" stroke="#e6f0fc" stroke-width="0"/>
-<text x="664" y="453" font-size="17" fill="#1f6fd0" font-weight="700" text-anchor="start" >200 true answers of 200</text>
-<text x="664" y="476" font-size="12.5" fill="#1b1f23" font-weight="400" text-anchor="start" >Every frame from node 23 refused, counted and logged with its name.</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 600" width="1200" height="600" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+<defs><marker id="aink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M1 1.5L9 5L1 8.5z" fill="#16191d"/></marker><marker id="ablue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M1 1.5L9 5L1 8.5z" fill="#0b5fd3"/></marker><marker id="ared" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M1 1.5L9 5L1 8.5z" fill="#c62828"/></marker><marker id="agrey" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M1 1.5L9 5L1 8.5z" fill="#8c959f"/></marker><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#fff"/><line x1="0" y1="0" x2="0" y2="6" stroke="#8c959f" stroke-width="1.2"/></pattern></defs>
+<rect x=".5" y=".5" width="1199" height="599" rx="6" fill="#fff" stroke="#d0d7de"/>
+<text x="32" y="38" font-size="17" fill="#16191d" font-weight="650" text-anchor="start">Who answered the question</text>
+<text x="32" y="60" font-size="13" fill="#57606a" font-weight="400" text-anchor="start">Node 17 asks node 18 for its free memory, 200 times. Node 23, which nobody asked, sends answers of its own.</text>
+<text x="32" y="104" font-size="14" fill="#16191d" font-weight="650" text-anchor="start">libcsp's ZeroMQ hub</text>
+<text x="32" y="123" font-size="12.5" fill="#57606a" font-weight="400" text-anchor="start">A reply is matched to its request by port number alone.</text>
+<rect x="46.0" y="146" width="92" height="30" rx="3" fill="#fff" stroke="#16191d" stroke-width="1.3"/>
+<text x="92" y="166" font-size="12.5" fill="#16191d" font-weight="650" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">node 17</text>
+<line x1="92" y1="176" x2="92" y2="468" stroke="#8c959f" stroke-width="1" stroke-dasharray="3 4"/>
+<rect x="206.0" y="146" width="92" height="30" rx="3" fill="#fff" stroke="#16191d" stroke-width="1.3"/>
+<text x="252" y="166" font-size="12.5" fill="#16191d" font-weight="650" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">hub</text>
+<line x1="252" y1="176" x2="252" y2="468" stroke="#8c959f" stroke-width="1" stroke-dasharray="3 4"/>
+<rect x="366.0" y="146" width="92" height="30" rx="3" fill="#fff" stroke="#16191d" stroke-width="1.3"/>
+<text x="412" y="166" font-size="12.5" fill="#16191d" font-weight="650" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">node 18</text>
+<line x1="412" y1="176" x2="412" y2="468" stroke="#8c959f" stroke-width="1" stroke-dasharray="3 4"/>
+<rect x="476.0" y="146" width="92" height="30" rx="3" fill="#fff" stroke="#c62828" stroke-width="1.3"/>
+<text x="522" y="166" font-size="12.5" fill="#16191d" font-weight="650" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">node 23</text>
+<line x1="522" y1="176" x2="522" y2="468" stroke="#8c959f" stroke-width="1" stroke-dasharray="3 4"/>
+<text x="92" y="194" font-size="11" fill="#57606a" font-weight="400" text-anchor="middle">asks</text>
+<text x="412" y="194" font-size="11" fill="#57606a" font-weight="400" text-anchor="middle">was asked</text>
+<text x="522" y="194" font-size="11" fill="#c62828" font-weight="600" text-anchor="middle">was not</text>
+<path d="M92 226 L252 226" fill="none" stroke="#16191d" stroke-width="1.4" marker-end="url(#aink)"/>
+<text x="172.0" y="219" font-size="11.5" fill="#16191d" font-weight="600" text-anchor="middle">free memory?</text>
+<path d="M252 244 L412 244" fill="none" stroke="#16191d" stroke-width="1.4" marker-end="url(#aink)"/>
+<text x="332.0" y="237" font-size="11.5" fill="#16191d" font-weight="600" text-anchor="middle"></text>
+<path d="M522 300 L252 300" fill="none" stroke="#c62828" stroke-width="1.4" marker-end="url(#ared)"/>
+<text x="387.0" y="293" font-size="11.5" fill="#c62828" font-weight="600" text-anchor="middle"></text>
+<text x="332.0" y="293" font-size="11.5" fill="#c62828" font-weight="600" text-anchor="middle">to 17's reply port</text>
+<path d="M252 318 L92 318" fill="none" stroke="#c62828" stroke-width="1.4" marker-end="url(#ared)"/>
+<text x="172.0" y="311" font-size="11.5" fill="#c62828" font-weight="600" text-anchor="middle">12345</text>
+<text x="172.0" y="334" font-size="11" fill="#57606a" font-weight="400" text-anchor="middle">taken as node 18's answer</text>
+<path d="M412 396 L252 396" fill="none" stroke="#8c959f" stroke-width="1.4" stroke-dasharray="5 3" marker-end="url(#agrey)"/>
+<text x="332.0" y="389" font-size="11.5" fill="#8c959f" font-weight="400" text-anchor="middle">true answer</text>
+<path d="M252 414 L92 414" fill="none" stroke="#8c959f" stroke-width="1.4" stroke-dasharray="5 3" marker-end="url(#agrey)"/>
+<text x="172.0" y="407" font-size="11.5" fill="#8c959f" font-weight="400" text-anchor="middle"></text>
+<text x="172.0" y="430" font-size="11" fill="#57606a" font-weight="400" text-anchor="middle">arrives after, not used</text>
+<rect x="32" y="492" width="548" height="56" rx="3" fill="#fdecea" stroke="#fdecea" stroke-width="0"/>
+<text x="48" y="517" font-size="18" fill="#c62828" font-weight="700" text-anchor="start">197 of 200</text>
+<text x="154" y="517" font-size="13" fill="#16191d" font-weight="400" text-anchor="start">answers believed were node 23's</text>
+<text x="48" y="537" font-size="11.5" fill="#57606a" font-weight="400" text-anchor="start">Node 23 used its own address and an ordinary send. 3 true answers got through.</text>
+<text x="620" y="104" font-size="14" fill="#16191d" font-weight="650" text-anchor="start" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">cspd -S 16</text>
+<text x="620" y="123" font-size="12.5" fill="#57606a" font-weight="400" text-anchor="start">The router knows who sent each frame, and whom node 17 asked.</text>
+<rect x="634.0" y="146" width="92" height="30" rx="3" fill="#fff" stroke="#16191d" stroke-width="1.3"/>
+<text x="680" y="166" font-size="12.5" fill="#16191d" font-weight="650" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">node 17</text>
+<line x1="680" y1="176" x2="680" y2="468" stroke="#8c959f" stroke-width="1" stroke-dasharray="3 4"/>
+<rect x="794.0" y="146" width="92" height="30" rx="3" fill="#e7f0fd" stroke="#0b5fd3" stroke-width="1.3"/>
+<text x="840" y="166" font-size="12.5" fill="#16191d" font-weight="650" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">cspd</text>
+<line x1="840" y1="176" x2="840" y2="468" stroke="#8c959f" stroke-width="1" stroke-dasharray="3 4"/>
+<rect x="954.0" y="146" width="92" height="30" rx="3" fill="#fff" stroke="#16191d" stroke-width="1.3"/>
+<text x="1000" y="166" font-size="12.5" fill="#16191d" font-weight="650" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">node 18</text>
+<line x1="1000" y1="176" x2="1000" y2="468" stroke="#8c959f" stroke-width="1" stroke-dasharray="3 4"/>
+<rect x="1064.0" y="146" width="92" height="30" rx="3" fill="#fff" stroke="#c62828" stroke-width="1.3"/>
+<text x="1110" y="166" font-size="12.5" fill="#16191d" font-weight="650" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">node 23</text>
+<line x1="1110" y1="176" x2="1110" y2="468" stroke="#8c959f" stroke-width="1" stroke-dasharray="3 4"/>
+<text x="680" y="194" font-size="11" fill="#57606a" font-weight="400" text-anchor="middle">asks</text>
+<text x="1000" y="194" font-size="11" fill="#57606a" font-weight="400" text-anchor="middle">was asked</text>
+<text x="1110" y="194" font-size="11" fill="#c62828" font-weight="600" text-anchor="middle">was not</text>
+<path d="M680 226 L840 226" fill="none" stroke="#16191d" stroke-width="1.4" marker-end="url(#aink)"/>
+<text x="760.0" y="219" font-size="11.5" fill="#16191d" font-weight="600" text-anchor="middle">free memory?</text>
+<path d="M840 244 L1000 244" fill="none" stroke="#16191d" stroke-width="1.4" marker-end="url(#aink)"/>
+<text x="920.0" y="237" font-size="11.5" fill="#16191d" font-weight="600" text-anchor="middle"></text>
+<text x="850" y="266" font-size="11" fill="#0b5fd3" font-weight="600" text-anchor="start">notes: 17 asked 18</text>
+<path d="M1110 300 L850 300" fill="none" stroke="#c62828" stroke-width="1.4" marker-end="url(#ared)"/>
+<text x="980.0" y="293" font-size="11.5" fill="#c62828" font-weight="600" text-anchor="middle"></text>
+<text x="920.0" y="293" font-size="11.5" fill="#c62828" font-weight="600" text-anchor="middle">to 17's reply port</text>
+<circle cx="840" cy="300" r="8" fill="#c62828"/><path d="M836.8 296.8L843.2 303.2M843.2 296.8L836.8 303.2" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>
+<path d="M850 324 L1110 324" fill="none" stroke="#c62828" stroke-width="1.4" stroke-dasharray="5 3" marker-end="url(#ared)"/>
+<text x="980.0" y="317" font-size="11.5" fill="#c62828" font-weight="600" text-anchor="middle"></text>
+<text x="1055.0" y="342" font-size="11.5" fill="#c62828" font-weight="600" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">EACCES</text>
+<text x="852" y="342" font-size="11" fill="#57606a" font-weight="400" text-anchor="start">refused, counted, logged</text>
+<path d="M1000 396 L840 396" fill="none" stroke="#0b5fd3" stroke-width="1.4" marker-end="url(#ablue)"/>
+<text x="920.0" y="389" font-size="11.5" fill="#0b5fd3" font-weight="600" text-anchor="middle">true answer</text>
+<path d="M840 414 L680 414" fill="none" stroke="#0b5fd3" stroke-width="1.4" marker-end="url(#ablue)"/>
+<text x="760.0" y="407" font-size="11.5" fill="#0b5fd3" font-weight="600" text-anchor="middle"></text>
+<text x="760.0" y="430" font-size="11" fill="#57606a" font-weight="400" text-anchor="middle">delivered</text>
+<rect x="620" y="492" width="548" height="56" rx="3" fill="#e7f0fd" stroke="#e7f0fd" stroke-width="0"/>
+<text x="636" y="517" font-size="18" fill="#0b5fd3" font-weight="700" text-anchor="start">200 of 200</text>
+<text x="742" y="517" font-size="13" fill="#16191d" font-weight="400" text-anchor="start">answers were true</text>
+<text x="636" y="537" font-size="11.5" fill="#57606a" font-weight="400" text-anchor="start">The reply check is opt in and has limits, listed in docs/CSPD.md.</text>
+<text x="32" y="578" font-size="11.5" fill="#57606a" font-weight="400" text-anchor="start">Log: results/qnx-x86_64/trustcheck.log</text>
 </svg>
