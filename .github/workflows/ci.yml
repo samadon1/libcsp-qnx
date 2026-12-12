@@ -1,0 +1,58 @@
+name: CI
+
+# QNX SDP needs a licence, so nothing here compiles for QNX. These jobs cover
+# what a plain Linux runner can: the patches still apply, patched libcsp
+# still works on Linux, the ground station builds, and the scripts are clean.
+# The QNX results in results/ come from scripts/run-on-target.sh,
+# scripts/test-cspd.sh and demo/run-demo.sh on a real QNX 8.0 target.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 5 * * 1"   # Mondays: has upstream moved under the patches?
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: Patches, Linux build and tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ninja-build pkg-config check libzmq3-dev libyaml-dev libsocketcan-dev
+      - name: Check against the pinned upstream commit
+        run: scripts/check-linux.sh
+
+  upstream-drift:
+    name: Patches against upstream develop
+    runs-on: ubuntu-24.04
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ninja-build pkg-config check libzmq3-dev libyaml-dev libsocketcan-dev
+      - name: Check against upstream develop
+        run: scripts/check-linux.sh develop
+
+  lint:
+    name: Shell scripts and spelling
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq shellcheck codespell
+      - name: shellcheck
+        run: shellcheck build.sh scripts/*.sh demo/run-demo.sh cspd/test/target-test.sh codelab/build.sh
+      - name: codespell
+        run: codespell --skip="./.git,./build,./results" -L "inout,ans"
