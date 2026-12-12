@@ -12,6 +12,11 @@
  *       Sends one CMP "read memory" request for address 0x10, four bytes.
  *       libcsp's handler does memcpy() from whatever address it is given.
  *
+ *   trustcheck -t zmq|bus -a <addr> -d <victim> [-n count] rdp
+ *       Opens an RDP connection (libcsp's reliable transport) to the victim's
+ *       echo port, sends a message and waits for it back, count times
+ *       (default 50).
+ *
  *   trustcheck -t zmq|bus -a <addr> -d <server> [-n count] [-f <node>] ask
  *       Asks the server for its free memory, count times (default 200), with
  *       libcsp's own csp_get_memfree(), and says how many answers were the
@@ -47,6 +52,7 @@
 #include <unistd.h>
 
 #define FORGED_VALUE 12345u
+#define ECHO_PORT 10 /* the victim echoes what arrives here, on the connection it came in on */
 
 static void * task_router(void * param) {
 	(void)param;
@@ -125,7 +131,11 @@ int main(int argc, char ** argv) {
 			}
 			csp_packet_t * packet;
 			while ((packet = csp_read(conn, 50)) != NULL) {
-				csp_service_handler(packet);
+				if (csp_conn_dport(conn) == ECHO_PORT) {
+					csp_send(conn, packet); /* back on the same connection */
+				} else {
+					csp_service_handler(packet);
+				}
 			}
 			csp_close(conn);
 		}
@@ -139,6 +149,32 @@ int main(int argc, char ** argv) {
 		int ms = csp_ping((uint16_t)dst, 500, 16, CSP_O_NONE);
 		printf("ping node %d: %s\n", dst, ms >= 0 ? "answered" : "no reply");
 		return ms >= 0 ? 0 : 1;
+	}
+	if (strcmp(mode, "rdp") == 0) {
+		/* Connection oriented traffic: an RDP handshake, a message, its
+		 * echo, the acknowledgements and a close, all between two ports. */
+		int asked = count > 0 ? count : 50, answered = 0;
+		for (int i = 0; i < asked; i++) {
+			csp_conn_t * conn = csp_connect(CSP_PRIO_NORM, (uint16_t)dst, ECHO_PORT, 1000, CSP_O_RDP);
+			if (conn == NULL) {
+				continue;
+			}
+			csp_packet_t * packet = csp_buffer_get(0);
+			if (packet != NULL) {
+				packet->length = (uint16_t)snprintf((char *)packet->data, 32, "message %d", i) + 1;
+				char sent[32];
+				memcpy(sent, packet->data, packet->length);
+				csp_send(conn, packet);
+				csp_packet_t * back = csp_read(conn, 1000);
+				if (back != NULL) {
+					answered += strcmp((char *)back->data, sent) == 0;
+					csp_buffer_free(back);
+				}
+			}
+			csp_close(conn);
+		}
+		printf("%d of %d messages echoed back over RDP connections by node %d\n", answered, asked, dst);
+		return answered == asked ? 0 : 1;
 	}
 	if (strcmp(mode, "peek") == 0) {
 		struct csp_cmp_message msg;

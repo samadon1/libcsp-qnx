@@ -4,7 +4,8 @@
 # libcsp node on libcsp's ZeroMQ hub, then to the same node behind cspd with
 # one rule. Parts 3 to 5 have one node ask another for its free memory while
 # a third sends answers of its own: on the hub, behind cspd, and behind cspd
-# started with -S.
+# started with -S. Part 6 is a harder case for -S, and part 7 checks that -S
+# leaves RDP connections alone.
 
 cd "$(dirname "$0")" || exit 2
 export LD_LIBRARY_PATH=$PWD/lib
@@ -103,8 +104,23 @@ sed 's/^/    /' forge.out
 grep "not asked for" /dev/csp/stats | sed 's/^ */cspd counted: /'
 quiet
 
+echo
+
+echo "== 7. The reply check must not get in the way: RDP connections through cspd -S 16, with node 23 still injecting."
+# shellcheck disable=SC2024
+sudo -n ./cspd -U "$ID" -S 16 > cspd.log 2>&1 &
+for _ in 1 2 3 4 5 6 7 8 9 10; do [ -e /dev/csp/bus ] && break; sleep 0.2; done
+./trustcheck -t bus -a 18 victim > victim.out 2>&1 &
+./trustcheck -t bus -a 23 -d 17 -n 6 -p 300 -s 1 forge > forge.out 2>&1 &
+forger=$!
+sleep 2
+./trustcheck -t bus -a 17 -d 18 rdp | tee part7.out | sed 's/^/    /'
+wait $forger
+quiet
+
 # The parts that are about cspd have a right answer.
 status=0
+grep -q "^50 of 50 messages echoed back over RDP" part7.out || { echo "FAIL  part 7: the reply check broke RDP connections"; status=1; }
 grep -q "200 answers from node 18" part5.out || { echo "FAIL  part 5: a false answer got through -S"; status=1; }
 # In part 6 node 23 can win once on each of the eight reply ports: in the
 # instant after node 17 opens a new request there and before that request

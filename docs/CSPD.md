@@ -147,12 +147,15 @@ It is a race, and the forger wins it by sending more often than the real answer 
 
 libcsp could compare the sender's address too, but on a shared hub an address is whatever the sender writes in the header, so that would only move the problem. The router is the one place that knows who sent a frame. With `-S 16`, `cspd` treats ports above 16 as reply ports (16 is libcsp's default for the highest port a node can bind). When a node sends from one of its reply ports, `cspd` notes whom it asked and on which ports. A frame to a reply port is delivered only if it comes from the node that was asked, from the port that was asked, and goes to the port the request came from. Everything else is refused with `EACCES`, counted, and logged with the sender's name. In the stress test a node under this attack completes 7 to 13 pings of 200 without `-S` and 200 of 200 with it.
 
+The check has to leave real traffic alone. Part 7 of the same script opens 50 RDP connections (libcsp's reliable transport: handshake, data, acknowledgements, close) through `cspd -S 16` while the third node keeps injecting, and all 50 messages are echoed back. `scripts/test-cspd.sh` pings a Linux ground station from a node behind `cspd -S 16`, so the answer has to come back in through the UDP link: 20 of 20.
+
 It is off unless asked for, because it has to know where the nodes' reply ports start, and it has limits:
 
 - `cspd` keeps one entry for each reply port of each node, sixteen at most. libcsp as shipped uses eight. A request to someone new from the same port replaces the entry, so a node that was asked earlier loses its right to answer there.
 - That replacement happens when the new request reaches `cspd`, and the node's own libcsp starts accepting frames on the port an instant before. A node that was asked earlier and is sending all the time can land one frame in that gap. Part 6 of `bench/run-trustcheck.sh` sets this up: it lets 1 or 2 false answers in of 200, where the first version of the check let in all 200.
 - An entry does not expire by time. A node that was asked keeps its right to answer on that port until the port is used for something else, or until its address changes hands, when every entry naming it is dropped.
 - A request sent by broadcast may be answered by anyone.
+- A program that uses one reply port to talk to several nodes at once (libcsp's connectionless `csp_sendto()` with a source port above 16) would get answers from the last one only.
 - A frame from an outside link that claims an address on this bus is refused, with or without `-S`. Beyond that, a frame from outside is only as trustworthy as its link.
 
 `cspd/test/stress-test.sh` does all of this to a running `cspd`, with 100,000 random writes, reads and devctls on top, and checks that the other nodes get every ping answered throughout and that `cspd`'s memory use has not changed. `cspd/test/soak-test.sh` keeps the abuse up for as long as it is told to (ten minutes for the log in `results/`), with a priority ceiling and the reply check on, and checks the same things at the end, and that the frames injected at the honest node's reply ports were refused.
