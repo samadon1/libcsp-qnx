@@ -34,18 +34,19 @@ PASS  traffic flows again
 == system log
 PASS  events are in the QNX system log (slog2info)
 == round trip time, node to node through cspd (1000 pings)
-round trip min 25 us, mean 193 us, max 702 us (32 byte payload)
+round trip min 25 us, mean 211 us, max 862 us (32 byte payload)
 1000 of 1000 pings answered
 
 == /dev/csp/nodes
 ADDR  NAME            PID      UP(s)   FROM      TO        QUEUED  DROP    SPOOF   LIMITED
-17    power           178241564 1       1020      1020      0       0       0       0
-18    payload         178683934 1       0         0         0       0       0       0
+17    power           198516764 2       1020      1020      0       0       0       0
+18    payload         198959134 2       0         0         0       0       0       0
 == /dev/csp/stats
-router address 16/10, CSP version 2, up 1 s
+router address 16/10, CSP version 2, up 2 s
 attached 4, detached 2, switched 2040, no such node 0, free buffers 14
 service requests refused 0, log lines held back 0
 tap readers 0, frames pushed out by more urgent ones 0, refused by a rule 0, not asked for 0, priority lowered 0
+frames from outside claiming a bus address 0
 
 IFACE    ADDR      TX        RX        TXERR    RXERR    DROP    TXBYTES    RXBYTES
 LOOP     0/14      0         0         0        0        0       0          0

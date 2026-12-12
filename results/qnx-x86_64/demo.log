@@ -6,22 +6,22 @@ qnx$ sudo ./cspd -v -U $(id -u):$(id -g) -u 172.31.1.1 &
 qnx$ ./satsup -d 2000 . &
 qnx$ ls -l /dev/csp
 total 0
-crw-rw----  1 qnxuser qnxuser 0,   1 2026-12-12 18:25 bus
--r--r--r--  1 qnxuser qnxuser      0 2026-12-12 18:25 nodes
--r--r--r--  1 qnxuser qnxuser      0 2026-12-12 18:25 stats
-cr--r-----  1 qnxuser qnxuser 0,   0 2026-12-12 18:25 tap
+crw-rw----  1 qnxuser qnxuser 0,   1 2026-12-12 20:08 bus
+-r--r--r--  1 qnxuser qnxuser      0 2026-12-12 20:08 nodes
+-r--r--r--  1 qnxuser qnxuser      0 2026-12-12 20:08 stats
+cr--r-----  1 qnxuser qnxuser 0,   0 2026-12-12 20:08 tap
 qnx$ cat /dev/csp/nodes
 ADDR  NAME            PID      UP(s)   FROM      TO        QUEUED  DROP    SPOOF   LIMITED
-17    eps             163033117 1       0         0         0       0       0       0
-18    adcs            163033119 1       0         0         0       0       0       0
-19    payload         163033120 1       0         0         0       0       0       0
+17    eps             203673629 2       0         0         0       0       0       0
+18    adcs            203673631 2       0         0         0       0       0       0
+19    payload         203673632 2       0         0         0       0       0       0
 
 ### 2. The ground station finds every process on the bus
 ground$ gs scan
- 16  cspd       QNX CSP router      0.89 ms
- 17  eps        demo subsystem      0.83 ms
- 18  adcs       demo subsystem      0.67 ms
- 19  payload    demo subsystem      0.91 ms
+ 16  cspd       QNX CSP router      0.97 ms
+ 17  eps        demo subsystem      1.09 ms
+ 18  adcs       demo subsystem      1.26 ms
+ 19  payload    demo subsystem      0.66 ms
 
 ### 3. Telemetry and commands
 ground$ gs tlm eps
@@ -37,89 +37,95 @@ ok image 1 stored
 ground$ gs cmd payload capture
 ok image 2 stored
 ground$ gs tlm payload
-up=3s images=2 temp=21.3C state=idle
+up=4s images=2 temp=21.4C state=idle
 
 ### 4. A software fault: the ground sends the payload a command that makes it crash
 ground$ gs watch 1
-ground station  18:25:47.9
-  cspd      16   0.94 ms  system up=12671s (the router)
-  eps       17   0.54 ms  up=4s vbat=7.70V ibat=+0.42A soc=80% sunlit heater=on
-  adcs      18   0.64 ms  up=4s mode=sun err=0.20deg rate=[+0.013 +0.016 +0.004]deg/s
-  payload   19   0.74 ms  up=4s images=2 temp=21.4C state=idle
+ground station  20:09:03.5
+  cspd      16   0.86 ms  system up=18866s (the router)
+  eps       17   0.64 ms  up=4s vbat=7.70V ibat=+0.42A soc=80% sunlit heater=on
+  adcs      18   0.57 ms  up=4s mode=sun err=0.20deg rate=[+0.013 +0.016 +0.004]deg/s
+  payload   19   0.66 ms  up=4s images=2 temp=21.4C state=idle
 ground$ gs cmd payload crash
 node 19: no reply to "crash"
 ground$ gs watch 4
-ground station  18:25:48.9
-  cspd      16   0.91 ms  system up=12672s (the router)
-  eps       17   0.77 ms  up=5s vbat=7.73V ibat=+0.42A soc=80% sunlit heater=on
-  adcs      18   0.87 ms  up=5s mode=sun err=0.21deg rate=[+0.016 +0.014 +0.005]deg/s
+ground station  20:09:04.5
+  cspd      16   1.03 ms  system up=18867s (the router)
+  eps       17   1.23 ms  up=5s vbat=7.73V ibat=+0.42A soc=80% sunlit heater=on
+  adcs      18   0.80 ms  up=5s mode=sun err=0.21deg rate=[+0.016 +0.014 +0.005]deg/s
   payload   19  NO REPLY
 
-ground station  18:25:49.8
-  cspd      16   0.98 ms  system up=12673s (the router)
-  eps       17   0.59 ms  up=5s vbat=7.75V ibat=+0.42A soc=80% sunlit heater=on
-  adcs      18   0.92 ms  up=5s mode=sun err=0.22deg rate=[+0.018 +0.012 +0.006]deg/s
+ground station  20:09:05.3
+  cspd      16   1.07 ms  system up=18867s (the router)
+  eps       17   0.91 ms  up=5s vbat=7.75V ibat=+0.42A soc=80% sunlit heater=on
+  adcs      18   1.09 ms  up=5s mode=sun err=0.22deg rate=[+0.018 +0.012 +0.006]deg/s
   payload   19  NO REPLY
 
-ground station  18:25:50.6
-  cspd      16   0.92 ms  system up=12674s (the router)
-  eps       17   0.94 ms  up=6s vbat=7.77V ibat=+0.42A soc=81% sunlit heater=on
-  adcs      18   0.60 ms  up=6s mode=sun err=0.23deg rate=[+0.019 +0.010 +0.006]deg/s
+ground station  20:09:06.1
+  cspd      16   0.93 ms  system up=18868s (the router)
+  eps       17   1.09 ms  up=6s vbat=7.77V ibat=+0.42A soc=81% sunlit heater=on
+  adcs      18   1.16 ms  up=6s mode=sun err=0.23deg rate=[+0.019 +0.010 +0.006]deg/s
   payload   19  NO REPLY
 
-ground station  18:25:51.4
-  cspd      16   0.88 ms  system up=12674s (the router)
-  eps       17   0.58 ms  up=7s vbat=7.79V ibat=+0.42A soc=81% sunlit heater=on
-  adcs      18   0.73 ms  up=7s mode=sun err=0.23deg rate=[+0.020 +0.008 +0.007]deg/s
-  payload   19   0.88 ms  up=1s images=0 temp=21.1C state=idle
+ground station  20:09:06.9
+  cspd      16   0.91 ms  system up=18869s (the router)
+  eps       17   0.79 ms  up=7s vbat=7.79V ibat=+0.42A soc=81% sunlit heater=on
+  adcs      18   1.07 ms  up=7s mode=sun err=0.23deg rate=[+0.020 +0.008 +0.007]deg/s
+  payload   19   0.95 ms  up=1s images=0 temp=21.1C state=idle
 
-ground station  18:25:51.9
-  cspd      16   1.06 ms  system up=12675s (the router)
-  eps       17   0.79 ms  up=8s vbat=7.81V ibat=+0.42A soc=81% sunlit heater=on
-  adcs      18   0.84 ms  up=8s mode=sun err=0.24deg rate=[+0.020 +0.006 +0.007]deg/s
-  payload   19   0.78 ms  up=1s images=0 temp=21.1C state=idle
+ground station  20:09:07.4
+  cspd      16   0.96 ms  system up=18870s (the router)
+  eps       17   0.67 ms  up=8s vbat=7.81V ibat=+0.42A soc=81% sunlit heater=on
+  adcs      18   0.55 ms  up=8s mode=sun err=0.24deg rate=[+0.020 +0.006 +0.007]deg/s
+  payload   19   0.68 ms  up=1s images=0 temp=21.1C state=idle
+
+ground station  20:09:07.9
+  cspd      16   0.82 ms  system up=18870s (the router)
+  eps       17   1.12 ms  up=8s vbat=7.82V ibat=+0.42A soc=81% sunlit heater=on
+  adcs      18   0.61 ms  up=8s mode=sun err=0.24deg rate=[+0.020 +0.004 +0.008]deg/s
+  payload   19   0.66 ms  up=2s images=0 temp=21.2C state=idle
 
 qnx$ cat satsup.log
-18:25:42.019  started eps, pid 163033117
-18:25:42.020  started adcs, pid 163033119
-18:25:42.023  started payload, pid 163033120
-18:25:46.335  payload (pid 163033120) died: segmentation violation. Restarting in 2000 ms
-18:25:48.338  started payload, pid 163115025
+20:08:56.687  started eps, pid 203673629
+20:08:56.690  started adcs, pid 203673631
+20:08:56.692  started payload, pid 203673632
+20:09:01.013  payload (pid 203673632) died: segmentation violation. Restarting in 2000 ms
+20:09:03.016  started payload, pid 203755537
 qnx$ grep payload cspd.log
-cspd: node 19 (payload) attached, pid 163033120
-cspd: node 19 (payload) detached, pid 163033120 gone, address released
-cspd: node 19 (payload) attached, pid 163115025
+cspd: node 19 (payload) attached, pid 203673632
+cspd: node 19 (payload) detached, pid 203673632 gone, address released
+cspd: node 19 (payload) attached, pid 203755537
 
 ### 5. An operator kills the power subsystem with kill -9
 qnx$ kill -9 $(awk '$2 == "eps" { print $3 }' /dev/csp/nodes)      # the pid comes from the bus itself
 qnx$ cat /dev/csp/nodes
 ADDR  NAME            PID      UP(s)   FROM      TO        QUEUED  DROP    SPOOF   LIMITED
-18    adcs            163033119 9       15        15        0       0       0       0
-19    payload         163115025 3       4         4         0       0       0       0
+18    adcs            203673631 10      17        17        0       0       0       0
+19    payload         203755537 3       6         6         0       0       0       0
 ground$ gs watch 3
-ground station  18:25:53.6
-  cspd      16   1.03 ms  system up=12677s (the router)
+ground station  20:09:09.6
+  cspd      16   1.02 ms  system up=18872s (the router)
   eps       17  NO REPLY
-  adcs      18   0.91 ms  up=10s mode=sun err=0.25deg rate=[+0.019 -0.001 +0.009]deg/s
-  payload   19   0.79 ms  up=3s images=0 temp=21.3C state=idle
+  adcs      18   0.95 ms  up=10s mode=sun err=0.25deg rate=[+0.018 -0.002 +0.009]deg/s
+  payload   19   1.21 ms  up=4s images=0 temp=21.4C state=idle
 
-ground station  18:25:54.4
-  cspd      16   0.86 ms  system up=12677s (the router)
+ground station  20:09:10.4
+  cspd      16   0.84 ms  system up=18873s (the router)
   eps       17  NO REPLY
-  adcs      18   1.18 ms  up=10s mode=sun err=0.25deg rate=[+0.017 -0.003 +0.009]deg/s
-  payload   19   1.01 ms  up=4s images=0 temp=21.4C state=idle
+  adcs      18   0.98 ms  up=11s mode=sun err=0.25deg rate=[+0.016 -0.005 +0.009]deg/s
+  payload   19   1.29 ms  up=5s images=0 temp=21.5C state=idle
 
-ground station  18:25:55.2
-  cspd      16   0.87 ms  system up=12678s (the router)
-  eps       17   0.61 ms  up=0s vbat=7.60V ibat=+0.42A soc=78% sunlit heater=off
-  adcs      18   0.58 ms  up=11s mode=sun err=0.25deg rate=[+0.016 -0.005 +0.009]deg/s
-  payload   19   0.84 ms  up=5s images=0 temp=21.5C state=idle
+ground station  20:09:11.2
+  cspd      16   0.81 ms  system up=18873s (the router)
+  eps       17   0.98 ms  up=0s vbat=7.60V ibat=+0.42A soc=78% sunlit heater=off
+  adcs      18   0.80 ms  up=11s mode=sun err=0.25deg rate=[+0.015 -0.006 +0.010]deg/s
+  payload   19   1.19 ms  up=5s images=0 temp=21.5C state=idle
 
-ground station  18:25:55.7
-  cspd      16   0.85 ms  system up=12679s (the router)
-  eps       17   0.97 ms  up=1s vbat=7.62V ibat=+0.42A soc=78% sunlit heater=off
-  adcs      18   0.98 ms  up=11s mode=sun err=0.25deg rate=[+0.015 -0.006 +0.010]deg/s
-  payload   19   0.82 ms  up=5s images=0 temp=21.5C state=idle
+ground station  20:09:11.7
+  cspd      16   1.10 ms  system up=18874s (the router)
+  eps       17   1.00 ms  up=1s vbat=7.62V ibat=+0.42A soc=78% sunlit heater=off
+  adcs      18   0.88 ms  up=12s mode=sun err=0.25deg rate=[+0.014 -0.008 +0.010]deg/s
+  payload   19   0.78 ms  up=6s images=0 temp=21.6C state=idle
 
 
 ### 6. A process tries to send a frame as another node
@@ -128,7 +134,7 @@ attach as 20: accepted
 frame with source 17 sent by node 20: Operation not permitted
 frame with source 20 sent by node 20: accepted
 qnx$ grep refused cspd.log
-cspd: refused frame from pid 163270688 (probe): source 17 is not its address 20 (1 so far)
+cspd: refused frame from pid 203915296 (probe): source 17 is not its address 20 (1 so far)
 
 ### 7. A hostile process asks the router to read its memory, write it, change its routes and reboot, while the tap watches
 qnx$ ./csptap -c 8 &
@@ -137,16 +143,16 @@ memory read:  no reply
 memory write: no reply
 route change: no reply
 reboot and shutdown requests sent
-round trip min 46 us, mean 160 us, max 253 us (32 byte payload)
+round trip min 45 us, mean 155 us, max 332 us (32 byte payload)
 3 of 3 pings answered
-  0.029756     23:18 >    16:0   norm  flags 01   18 bytes
-  0.330256     23:19 >    16:0   norm  flags 01   18 bytes
-  0.631291     23:20 >    16:0   norm  flags 01   23 bytes
-  0.932254     23:21 >    16:4   norm  flags 01    8 bytes
-  0.932329     23:22 >    16:4   norm  flags 01    8 bytes
-  1.233216     23:23 >    16:1   norm  flags 00   32 bytes
-  1.233327     16:1  >    23:23  norm  flags 00   32 bytes
-  1.233532     23:24 >    16:1   norm  flags 00   32 bytes
+  0.029836     23:18 >    16:0   norm  flags 01   18 bytes
+  0.330699     23:19 >    16:0   norm  flags 01   18 bytes
+  0.631397     23:20 >    16:0   norm  flags 01   23 bytes
+  0.932509     23:21 >    16:4   norm  flags 01    8 bytes
+  0.932584     23:22 >    16:4   norm  flags 01    8 bytes
+  1.233487     23:23 >    16:1   norm  flags 00   32 bytes
+  1.233620     16:1  >    23:23  norm  flags 00   32 bytes
+  1.233843     23:24 >    16:1   norm  flags 00   32 bytes
 qnx$ grep 'service requests refused' /dev/csp/stats
 service requests refused 3, log lines held back 0
 
@@ -154,7 +160,7 @@ service requests refused 3, log lines held back 0
 qnx$ slay cspd; ls /dev/csp
 ls: /dev/csp: No such file or directory
 ground$ gs watch 1
-ground station  18:25:59.8
+ground station  20:09:15.8
   cspd      16  NO REPLY
   eps       17  NO REPLY
   adcs      18  NO REPLY
@@ -162,48 +168,49 @@ ground station  18:25:59.8
 qnx$ sudo ./cspd ... &
 qnx$ cat /dev/csp/nodes
 ADDR  NAME            PID      UP(s)   FROM      TO        QUEUED  DROP    SPOOF   LIMITED
-18    adcs            163033119 2       0         0         0       0       0       0
-19    payload         163115025 2       0         0         0       0       0       0
-17    eps             163258389 2       0         0         0       0       0       0
+19    payload         203755537 2       0         0         0       0       0       0
+18    adcs            203673631 2       0         0         0       0       0       0
+17    eps             203902997 2       0         0         0       0       0       0
 ground$ gs watch 1
-ground station  18:26:03.6
-  cspd      16   0.98 ms  system up=12687s (the router)
-  eps       17   1.30 ms  up=9s vbat=7.83V ibat=+0.42A soc=81% sunlit heater=off
-  adcs      18   1.34 ms  up=19s mode=sun err=0.19deg rate=[-0.013 -0.020 +0.008]deg/s
-  payload   19   0.74 ms  up=13s images=0 temp=22.2C state=idle
+ground station  20:09:19.6
+  cspd      16   1.00 ms  system up=18882s (the router)
+  eps       17   0.63 ms  up=9s vbat=7.83V ibat=+0.42A soc=81% sunlit heater=off
+  adcs      18   0.99 ms  up=20s mode=sun err=0.18deg rate=[-0.014 -0.020 +0.008]deg/s
+  payload   19   1.16 ms  up=13s images=0 temp=22.2C state=idle
 
 ### 9. How fast can a crashed subsystem be back? Supervisor restart delay set to 0
 ground$ gs recover payload
-node 19 answered again 84 ms after the crash command was sent (4 pings went unanswered)
+node 19 answered again 103 ms after the crash command was sent (5 pings went unanswered)
 ground$ gs recover payload
-node 19 answered again 82 ms after the crash command was sent (4 pings went unanswered)
-ground$ gs recover payload
-node 19 answered again 83 ms after the crash command was sent (4 pings went unanswered)
+node 19 answered again 103 ms after the crash command was sent (5 pings went unanswered)
 ground$ gs recover payload
 node 19 answered again 83 ms after the crash command was sent (4 pings went unanswered)
+ground$ gs recover payload
+node 19 answered again 102 ms after the crash command was sent (5 pings went unanswered)
 ground$ gs recover payload
 node 19 answered again 83 ms after the crash command was sent (4 pings went unanswered)
 
 ### 10. State at the end
 qnx$ cat /dev/csp/nodes
 ADDR  NAME            PID      UP(s)   FROM      TO        QUEUED  DROP    SPOOF   LIMITED
-17    eps             163688465 5       0         0         0       0       0       0
-18    adcs            163688478 5       0         0         0       0       0       0
-19    payload         163721242 1       1         1         0       0       0       0
+17    eps             204333073 5       0         0         0       0       0       0
+18    adcs            204333086 5       0         0         0       0       0       0
+19    payload         204365850 0       1         1         0       0       0       0
 qnx$ cat /dev/csp/stats
-router address 16/10, CSP version 2, up 8 s
-attached 11, detached 8, switched 0, no such node 0, free buffers 14
+router address 16/10, CSP version 2, up 9 s
+attached 11, detached 8, switched 0, no such node 3, free buffers 14
 service requests refused 0, log lines held back 0
 tap readers 0, frames pushed out by more urgent ones 0, refused by a rule 0, not asked for 0, priority lowered 0
+frames from outside claiming a bus address 0
 
 IFACE    ADDR      TX        RX        TXERR    RXERR    DROP    TXBYTES    RXBYTES
 LOOP     0/14      0         0         0        0        0       0          0
-BUS      16/10     36        11        0        0        0       476        279
-UDP      2/10      13        38        0        0        0       303        496
+BUS      16/10     39        11        0        0        0       524        279
+UDP      2/10      13        41        0        0        0       303        544
 qnx$ sudo slog2info -b cspd | tail -6
-Dec 12 18:26:05.612                 cspd.163569693               events      0  node 19 (payload) detached, pid 163708954 gone, address released
-Dec 12 18:26:05.620                 cspd.163569693               events      0  node 19 (payload) attached, pid 163713050
-Dec 12 18:26:06.301                 cspd.163569693               events      0  node 19 (payload) detached, pid 163713050 gone, address released
-Dec 12 18:26:06.309                 cspd.163569693               events      0  node 19 (payload) attached, pid 163717146
-Dec 12 18:26:06.990                 cspd.163569693               events      0  node 19 (payload) detached, pid 163717146 gone, address released
-Dec 12 18:26:06.998                 cspd.163569693               events      0  node 19 (payload) attached, pid 163721242
+Dec 12 20:09:20.850                 cspd.204214301               events      0  node 19 (payload) detached, pid 204353562 gone, address released
+Dec 12 20:09:20.858                 cspd.204214301               events      0  node 19 (payload) attached, pid 204357658
+Dec 12 20:09:21.541                 cspd.204214301               events      0  node 19 (payload) detached, pid 204357658 gone, address released
+Dec 12 20:09:21.548                 cspd.204214301               events      0  node 19 (payload) attached, pid 204361754
+Dec 12 20:09:22.249                 cspd.204214301               events      0  node 19 (payload) detached, pid 204361754 gone, address released
+Dec 12 20:09:22.256                 cspd.204214301               events      0  node 19 (payload) attached, pid 204365850

@@ -155,7 +155,7 @@ It is off unless asked for, because it has to know where the nodes' reply ports 
 - A request sent by broadcast may be answered by anyone.
 - A frame from an outside link that claims an address on this bus is refused, with or without `-S`. Beyond that, a frame from outside is only as trustworthy as its link.
 
-`cspd/test/stress-test.sh` does all of this to a running `cspd`, with 100,000 random writes, reads and devctls on top, and checks that the other nodes get every ping answered throughout and that `cspd`'s memory use has not changed. `cspd/test/soak-test.sh` keeps the abuse up for as long as it is told to (ten minutes for the log in `results/`), with a reservation, a rule, a priority ceiling and the reply check on, and checks the same things at the end.
+`cspd/test/stress-test.sh` does all of this to a running `cspd`, with 100,000 random writes, reads and devctls on top, and checks that the other nodes get every ping answered throughout and that `cspd`'s memory use has not changed. `cspd/test/soak-test.sh` keeps the abuse up for as long as it is told to (ten minutes for the log in `results/`), with a priority ceiling and the reply check on, and checks the same things at the end, and that the frames injected at the honest node's reply ports were refused.
 
 ## Privilege
 

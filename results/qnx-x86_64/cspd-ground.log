@@ -2,24 +2,33 @@ Ground station: upstream libcsp csp_client on Linux 7.0.0-1021-gcp, unmodified, 
 Target: QNX qnxqemu 8.0.0 2026/06/05-16:26:03EDT x86pc x86_64
 
 $ csp_client -u <target> -a 1 -C 16 -T 4      (16 is cspd, 17 and 18 are processes behind it)
-Client successfully pinged the server 21 times
-pings sent in the 4 seconds: 21, unanswered: 0
+Client successfully pinged the server 25 times
+pings sent in the 4 seconds: 25, unanswered: 0
 
 $ csp_client -u <target> -a 1 -C 17 -T 4      (16 is cspd, 17 and 18 are processes behind it)
 Client successfully pinged the server 25 times
 pings sent in the 4 seconds: 25, unanswered: 0
 
 $ csp_client -u <target> -a 1 -C 18 -T 4      (16 is cspd, 17 and 18 are processes behind it)
-Client successfully pinged the server 25 times
-pings sent in the 4 seconds: 25, unanswered: 0
+Client successfully pinged the server 24 times
+pings sent in the 4 seconds: 24, unanswered: 0
+
+one UDP datagram sent from this host claiming to be node 18, addressed to node 17:
+frames from outside claiming a bus address 1
 
 $ cat /dev/csp/stats      (on the target, after)
-router address 16/10, CSP version 2, up 16 s
+router address 16/10, CSP version 2, up 18 s
 attached 4, detached 2, switched 2040, no such node 0, free buffers 14
 service requests refused 0, log lines held back 0
 tap readers 0, frames pushed out by more urgent ones 0, refused by a rule 0, not asked for 0, priority lowered 0
+frames from outside claiming a bus address 1
 
 IFACE    ADDR      TX        RX        TXERR    RXERR    DROP    TXBYTES    RXBYTES
 LOOP     0/14      0         0         0        0        0       0          0
-BUS      16/10     150       50        0        0        0       6100       5000
-UDP      2/10      71        213       0        0        0       7100       8662
+BUS      16/10     148       49        0        0        0       5984       4900
+UDP      2/10      74        223       0        0        0       7400       9034
+
+$ csp_server -u <target> -a 1      (on Linux; cspd restarted with -S 16)
+$ cspnode -a 19 -p 1 -c 20 -q        (on the target: a node behind cspd pings the ground station)
+20 of 20 pings answered
+tap readers 0, frames pushed out by more urgent ones 0, refused by a rule 0, not asked for 0, priority lowered 0

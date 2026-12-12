@@ -35,7 +35,7 @@ Tested on QNX 8.0.0 x86_64 (the QNX Everywhere quick start image under QEMU with
 | Linux client to QNX server, ZeroMQ | 32 of 32 pings, 32 packets | `results/qnx-x86_64/interop/zmq-*` |
 | `cspd` router: 27 checks on the target | 27 passed, 0 failed | `results/qnx-x86_64/cspd-test.log` |
 | `cspd` under attack: floods, 100,000 random operations, forged frames, memory and reboot requests | 55 passed, 0 failed, memory use unchanged | `results/qnx-x86_64/cspd-stress.log` |
-| Ten minutes of the same abuse without a pause, with a reservation, a rule, a ceiling and the reply check on: churn, floods, random operations, injected replies, management requests | 438 rounds, 21,900 of 21,900 pings between two honest nodes answered, memory use unchanged | `results/qnx-x86_64/cspd-soak.log` |
+| Ten minutes of the same abuse without a pause, with a priority ceiling and the reply check on: churn, floods, random operations, injected replies, management requests | 440 rounds, 22,000 of 22,000 pings between two honest nodes answered, 364,403 injected frames refused, memory use unchanged | `results/qnx-x86_64/cspd-soak.log` |
 | `cspd` on a target that enforces a QNX security policy: fake router refused, unlisted programs cannot connect, router holds no abilities | 11 passed, 0 failed | `results/qnx-x86_64/cspd-secpol.log` |
 | Round trip between two processes, one CPU: `cspd`, UDP loopback, ZeroMQ hub | median 21 / 195 / 1,522 microseconds | `results/qnx-x86_64/bench/bench.log` |
 | The same with the CPU kept busy by lower priority work | `cspd` unchanged (20.8), UDP 357, ZeroMQ hub delivers nothing until its broker is raised by hand, then 3,918 | `results/qnx-x86_64/bench/bench.log` |

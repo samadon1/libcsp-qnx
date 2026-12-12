@@ -17,7 +17,7 @@ PASS  cspd -C 16:3 is refused
 PASS  cspd -S 63 is refused
 PASS  cspd -S x is refused
 
-cspd memory before: 1384K 416K 512K/1280K
+cspd memory before: 1388K 416K 512K/1280K
 == taking addresses
 PASS  one process cannot take every address
 PASS  four processes join, send and leave 2000 times each
@@ -35,25 +35,25 @@ PASS  a forked child cannot use its parent's address
       read with a 0 byte buffer: returns 0
 PASS  a read too small for a frame is refused, not cut short
 == floods
-      flood: 17 -> 18, 50000 accepted, 0 refused, 69452 frames/s
-      sink: node 18 received 16380 frames
+      flood: 17 -> 18, 50000 accepted, 0 refused, 70159 frames/s
+      sink: node 18 received 16129 frames
 PASS  after a flood at a reading node, the bus answers
 PASS  during a flood at a node that never reads, others get every ping
-      flood: 17 -> 19, 20000 accepted, 0 refused, 62142 frames/s
-      flood: 17 -> 16, 45725 accepted, 4275 refused, last error: No buffer space available, 38242 frames/s
-      flood: 17 -> 1, 46221 accepted, 3779 refused, last error: No buffer space available, 38257 frames/s
-      flood: 17 -> 16383, 20000 accepted, 0 refused, 44179 frames/s
-      flood: 17 -> 25, 0 accepted, 20000 refused, last error: No route to host, 71340 frames/s
+      flood: 17 -> 19, 20000 accepted, 0 refused, 64992 frames/s
+      flood: 17 -> 16, 46309 accepted, 3691 refused, last error: No buffer space available, 35991 frames/s
+      flood: 17 -> 1, 46353 accepted, 3647 refused, last error: No buffer space available, 35452 frames/s
+      flood: 17 -> 16383, 20000 accepted, 0 refused, 41723 frames/s
+      flood: 17 -> 25, 0 accepted, 20000 refused, last error: No route to host, 72195 frames/s
 PASS  after floods at cspd, off the bus, broadcast and at nobody: nodes answer
 PASS  and cspd itself answers
 PASS  every libcsp buffer is back
 PASS  during a flood at cspd, node to node traffic is untouched
 == random input
-      fuzz: seed 1, 20000 operations, 7966 accepted, 12034 refused
+      fuzz: seed 1, 20000 operations, 7962 accepted, 12038 refused
       fuzz: seed 2, 20000 operations, 7853 accepted, 12147 refused
-      fuzz: seed 3, 20000 operations, 7896 accepted, 12104 refused
-      fuzz: seed 4, 20000 operations, 8021 accepted, 11979 refused
-      fuzz: seed 5, 20000 operations, 8026 accepted, 11974 refused
+      fuzz: seed 3, 20000 operations, 7892 accepted, 12108 refused
+      fuzz: seed 4, 20000 operations, 8020 accepted, 11980 refused
+      fuzz: seed 5, 20000 operations, 8029 accepted, 11971 refused
 PASS  after 100000 random writes, reads and devctls: nodes answer
 PASS  and cspd itself answers
 == requests cspd must never serve
@@ -61,7 +61,7 @@ PASS  and cspd itself answers
       memory write: no reply
       route change: no reply
       reboot and shutdown requests sent
-      round trip min 19 us, mean 160 us, max 455 us (32 byte payload)
+      round trip min 21 us, mean 155 us, max 420 us (32 byte payload)
       20 of 20 pings answered
 PASS  memory read, memory write and route change get no reply
 PASS  cspd is still there after them and after reboot and shutdown requests
@@ -73,20 +73,20 @@ PASS  it pushed out a low priority frame, not the other way round
 == the tap takes nothing until it is read
 PASS  six descriptors held open without a read leave the tap free
 == poll() and the tap
-      poll: node 19, 1183 frames read after 69 wakeups, 15 quiet timeouts
+      poll: node 19, 1047 frames read after 53 wakeups, 15 quiet timeouts
 PASS  a node waiting in poll() is woken and reads its frames
-        0.438338     17:20 >    19:9   norm  flags 00   32 bytes
-        0.438571     17:20 >    19:9   norm  flags 00   32 bytes
-        0.438700     17:20 >    19:9   norm  flags 00   32 bytes
-        0.438727     17:20 >    19:9   norm  flags 00   32 bytes
-        0.438743     17:20 >    19:9   norm  flags 00   32 bytes
+        0.437993     17:20 >    19:9   norm  flags 00   32 bytes
+        0.438083     17:20 >    19:9   norm  flags 00   32 bytes
+        0.438184     17:20 >    19:9   norm  flags 00   32 bytes
+        0.438369     17:20 >    19:9   norm  flags 00   32 bytes
+        0.438398     17:20 >    19:9   norm  flags 00   32 bytes
 PASS  csptap shows the traffic without being a node
 == leaving the bus without exiting
 PASS  a node joins as 24 and pings
 PASS  csp_qnxbus_close() releases the address while the process lives
 PASS  and the process carries on
 == memory
-cspd memory after:  1384K 416K 512K/1280K
+cspd memory after:  1388K 416K 512K/1280K
 PASS  cspd memory use is unchanged
 PASS  log lines were held back, not written without limit
       cspd wrote 0 lines to stderr
@@ -102,9 +102,9 @@ PASS  a broadcast is no way round the rule, and an allowed sender's broadcast st
 PASS  its critical frame arrives, carried as low priority, behind the eight sent before it
 PASS  the change is counted
 == frames nobody asked for (-S 16: a reply port takes only answers to the node's own requests)
-      round trip min 15 us, mean 327 us, max 918 us (32 byte payload)
-      7 of 200 pings answered
-      193 failed at once: refused inside this node, or something that was not the echo came back first
+      round trip min 17 us, mean 153 us, max 503 us (32 byte payload)
+      12 of 200 pings answered
+      188 failed at once: refused inside this node, or something that was not the echo came back first
       (without -S a third node's frames are taken for answers: this is stock libcsp behaviour)
 PASS  with -S, a node pings while another injects frames at its reply ports: every ping answered
 PASS  the refusals are counted
@@ -113,8 +113,8 @@ PASS  and logged with the reason
 PASS  not one injected frame was accepted
 PASS  the router's own answers still arrive
 == sending rate limit (-R 500)
-      flood: 17 -> 18, 88 accepted, 4912 refused, last error: Resource temporarily unavailable, 63422 frames/s
-PASS  a node sending 5000 frames at once gets about its burst through (88)
+      flood: 17 -> 18, 87 accepted, 4913 refused, last error: Resource temporarily unavailable, 64532 frames/s
+PASS  a node sending 5000 frames at once gets about its burst through (87)
 PASS  the sender is the one charged (LIMITED column)
 
 55 passed, 0 failed
