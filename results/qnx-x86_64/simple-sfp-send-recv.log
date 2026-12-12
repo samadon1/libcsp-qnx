@@ -1,0 +1,7 @@
+QNX qnxqemu 8.0.0 2026/06/05-16:26:03EDT x86pc x86_64
+
+$ ./simple-sfp-send-recv blob blob.out
+Test completed!
+exit status: 0
+$ cmp blob blob.out
+exit status: 0

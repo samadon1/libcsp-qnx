@@ -1,0 +1,82 @@
+QNX client: QNX qnxqemu 8.0.0 2026/06/05-16:26:03EDT x86pc x86_64 -> Linux server over UDP
+$ csp_client -u 172.31.1.1 -a 2 -C 1 -T 6
+Initialising CSP
+  UDP peer address: 172.31.1.1:1501 (listening on port 1500)
+Interfaces
+LOOP       addr: 0 netmask: 14 dfl: 0
+
+UDP        addr: 2 netmask: 0 dfl: 1
+
+Client started
+Ping address: 1, result 1 [mS]
+reboot system request sent to address: 1
+Ping address: 1, result 1 [mS]
+reboot system request sent to address: 1
+Ping address: 1, result 1 [mS]
+reboot system request sent to address: 1
+Ping address: 1, result 0 [mS]
+reboot system request sent to address: 1
+Ping address: 1, result 0 [mS]
+reboot system request sent to address: 1
+Ping address: 1, result 1 [mS]
+reboot system request sent to address: 1
+Ping address: 1, result 1 [mS]
+reboot system request sent to address: 1
+Ping address: 1, result 1 [mS]
+reboot system request sent to address: 1
+Ping address: 1, result 1 [mS]
+reboot system request sent to address: 1
+Ping address: 1, result 1 [mS]
+reboot system request sent to address: 1
+Ping address: 1, result 1 [mS]
+reboot system request sent to address: 1
+Ping address: 1, result 1 [mS]
+reboot system request sent to address: 1
+Ping address: 1, result 1 [mS]
+reboot system request sent to address: 1
+Ping address: 1, result 1 [mS]
+reboot system request sent to address: 1
+Ping address: 1, result 1 [mS]
+reboot system request sent to address: 1
+Ping address: 1, result 1 [mS]
+reboot system request sent to address: 1
+Ping address: 1, result 1 [mS]
+reboot system request sent to address: 1
+Ping address: 1, result 1 [mS]
+reboot system request sent to address: 1
+Ping address: 1, result 1 [mS]
+reboot system request sent to address: 1
+Ping address: 1, result 1 [mS]
+reboot system request sent to address: 1
+Ping address: 1, result 1 [mS]
+reboot system request sent to address: 1
+Ping address: 1, result 1 [mS]
+reboot system request sent to address: 1
+Ping address: 1, result 1 [mS]
+reboot system request sent to address: 1
+Ping address: 1, result 1 [mS]
+reboot system request sent to address: 1
+Ping address: 1, result 1 [mS]
+reboot system request sent to address: 1
+Ping address: 1, result 1 [mS]
+reboot system request sent to address: 1
+Ping address: 1, result 1 [mS]
+reboot system request sent to address: 1
+Ping address: 1, result 1 [mS]
+reboot system request sent to address: 1
+Ping address: 1, result 1 [mS]
+reboot system request sent to address: 1
+Ping address: 1, result 1 [mS]
+reboot system request sent to address: 1
+Ping address: 1, result 1 [mS]
+reboot system request sent to address: 1
+Ping address: 1, result 1 [mS]
+reboot system request sent to address: 1
+Ping address: 1, result 1 [mS]
+reboot system request sent to address: 1
+Ping address: 1, result 1 [mS]
+reboot system request sent to address: 1
+Ping address: 1, result 1 [mS]
+reboot system request sent to address: 1
+Client successfully pinged the server 35 times
+exit status: 0

@@ -1,0 +1,75 @@
+Linux client (unmodified upstream) -> zmqproxy on Linux -> QNX server, over ZeroMQ
+$ csp_client -z localhost -a 2 -C 1 -T 6
+Initialising CSP
+Interfaces
+LOOP       addr: 0 netmask: 14 dfl: 0
+
+ZMQHUB     addr: 2 netmask: 0 dfl: 1
+
+Client started
+Ping address: 1, result 2 [mS]
+reboot system request sent to address: 1
+Ping address: 1, result 2 [mS]
+reboot system request sent to address: 1
+Ping address: 1, result 2 [mS]
+reboot system request sent to address: 1
+Ping address: 1, result 2 [mS]
+reboot system request sent to address: 1
+Ping address: 1, result 2 [mS]
+reboot system request sent to address: 1
+Ping address: 1, result 2 [mS]
+reboot system request sent to address: 1
+Ping address: 1, result 2 [mS]
+reboot system request sent to address: 1
+Ping address: 1, result 2 [mS]
+reboot system request sent to address: 1
+Ping address: 1, result 2 [mS]
+reboot system request sent to address: 1
+Ping address: 1, result 2 [mS]
+reboot system request sent to address: 1
+Ping address: 1, result 1 [mS]
+reboot system request sent to address: 1
+Ping address: 1, result 2 [mS]
+reboot system request sent to address: 1
+Ping address: 1, result 2 [mS]
+reboot system request sent to address: 1
+Ping address: 1, result 2 [mS]
+reboot system request sent to address: 1
+Ping address: 1, result 2 [mS]
+reboot system request sent to address: 1
+Ping address: 1, result 2 [mS]
+reboot system request sent to address: 1
+Ping address: 1, result 2 [mS]
+reboot system request sent to address: 1
+Ping address: 1, result 1 [mS]
+reboot system request sent to address: 1
+Ping address: 1, result 2 [mS]
+reboot system request sent to address: 1
+Ping address: 1, result 3 [mS]
+reboot system request sent to address: 1
+Ping address: 1, result 2 [mS]
+reboot system request sent to address: 1
+Ping address: 1, result 2 [mS]
+reboot system request sent to address: 1
+Ping address: 1, result 2 [mS]
+reboot system request sent to address: 1
+Ping address: 1, result 1 [mS]
+reboot system request sent to address: 1
+Ping address: 1, result 2 [mS]
+reboot system request sent to address: 1
+Ping address: 1, result 2 [mS]
+reboot system request sent to address: 1
+Ping address: 1, result 2 [mS]
+reboot system request sent to address: 1
+Ping address: 1, result 2 [mS]
+reboot system request sent to address: 1
+Ping address: 1, result 2 [mS]
+reboot system request sent to address: 1
+Ping address: 1, result 2 [mS]
+reboot system request sent to address: 1
+Ping address: 1, result 2 [mS]
+reboot system request sent to address: 1
+Ping address: 1, result 2 [mS]
+reboot system request sent to address: 1
+Client successfully pinged the server 32 times
+exit status: 0

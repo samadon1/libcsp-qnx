@@ -1,0 +1,42 @@
+QNX server: QNX qnxqemu 8.0.0 2026/06/05-16:26:03EDT x86pc x86_64
+$ csp_server -z 172.31.1.1 -a 1 -T 9
+Initialising CSP
+Interfaces
+LOOP       addr: 0 netmask: 14 dfl: 0
+
+ZMQHUB     addr: 1 netmask: 0 dfl: 1
+
+Server task started
+Packet received on SERVER_PORT: Hello world A
+Packet received on SERVER_PORT: Hello world B
+Packet received on SERVER_PORT: Hello world C
+Packet received on SERVER_PORT: Hello world D
+Packet received on SERVER_PORT: Hello world E
+Packet received on SERVER_PORT: Hello world F
+Packet received on SERVER_PORT: Hello world G
+Packet received on SERVER_PORT: Hello world H
+Packet received on SERVER_PORT: Hello world I
+Packet received on SERVER_PORT: Hello world J
+Packet received on SERVER_PORT: Hello world K
+Packet received on SERVER_PORT: Hello world L
+Packet received on SERVER_PORT: Hello world M
+Packet received on SERVER_PORT: Hello world N
+Packet received on SERVER_PORT: Hello world O
+Packet received on SERVER_PORT: Hello world P
+Packet received on SERVER_PORT: Hello world Q
+Packet received on SERVER_PORT: Hello world R
+Packet received on SERVER_PORT: Hello world S
+Packet received on SERVER_PORT: Hello world T
+Packet received on SERVER_PORT: Hello world U
+Packet received on SERVER_PORT: Hello world V
+Packet received on SERVER_PORT: Hello world W
+Packet received on SERVER_PORT: Hello world X
+Packet received on SERVER_PORT: Hello world Y
+Packet received on SERVER_PORT: Hello world Z
+Packet received on SERVER_PORT: Hello world [
+Packet received on SERVER_PORT: Hello world \
+Packet received on SERVER_PORT: Hello world ]
+Packet received on SERVER_PORT: Hello world ^
+Packet received on SERVER_PORT: Hello world _
+Packet received on SERVER_PORT: Hello world `
+Server received 32 packets

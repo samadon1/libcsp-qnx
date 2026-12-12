@@ -1,0 +1,96 @@
+diff --git a/examples/CMakeLists.txt b/examples/CMakeLists.txt
+index ba76fbcd..bda3be9e 100644
+--- a/examples/CMakeLists.txt
++++ b/examples/CMakeLists.txt
+@@ -5,8 +5,6 @@ if(CSP_POSIX)
+   add_executable(csp_server_client ${CSP_SAMPLES_EXCLUDE} csp_server_client.c)
+   add_executable(csp_server ${CSP_SAMPLES_EXCLUDE} csp_server.c)
+   add_executable(csp_client ${CSP_SAMPLES_EXCLUDE} csp_client.c)
+-  add_executable(csp_bridge_can2udp ${CSP_SAMPLES_EXCLUDE} csp_bridge_can2udp.c)
+-  add_executable(zmqproxy ${CSP_SAMPLES_EXCLUDE} zmqproxy.c)
+   add_executable(csp_sfp_server_client ${CSP_SAMPLES_EXCLUDE} csp_sfp_server_client.c)
+ 
+   target_include_directories(csp_posix_helper PRIVATE ${csp_inc})
+@@ -14,7 +12,6 @@ if(CSP_POSIX)
+   target_include_directories(csp_server_client PRIVATE ${csp_inc})
+   target_include_directories(csp_server PRIVATE ${csp_inc})
+   target_include_directories(csp_client PRIVATE ${csp_inc})
+-  target_include_directories(zmqproxy PRIVATE ${csp_inc} ${LIBZMQ_INCLUDE_DIRS})
+   target_include_directories(csp_sfp_server_client PRIVATE ${csp_inc})
+ 
+   target_link_libraries(csp_posix_helper PRIVATE csp_common)
+@@ -22,7 +19,16 @@ if(CSP_POSIX)
+   target_link_libraries(csp_server_client PRIVATE csp csp_common csp_posix_helper Threads::Threads)
+   target_link_libraries(csp_server PRIVATE csp csp_common csp_posix_helper Threads::Threads)
+   target_link_libraries(csp_client PRIVATE csp csp_common csp_posix_helper Threads::Threads)
+-  target_link_libraries(csp_bridge_can2udp PRIVATE csp csp_common)
+-  target_link_libraries(zmqproxy PRIVATE csp csp_common Threads::Threads ${LIBZMQ_LIBRARIES})
+   target_link_libraries(csp_sfp_server_client PRIVATE csp Threads::Threads)
++
++  if(LIBSOCKETCAN_FOUND)
++    add_executable(csp_bridge_can2udp ${CSP_SAMPLES_EXCLUDE} csp_bridge_can2udp.c)
++    target_link_libraries(csp_bridge_can2udp PRIVATE csp csp_common)
++  endif()
++
++  if(LIBZMQ_FOUND)
++    add_executable(zmqproxy ${CSP_SAMPLES_EXCLUDE} zmqproxy.c)
++    target_include_directories(zmqproxy PRIVATE ${csp_inc} ${LIBZMQ_INCLUDE_DIRS})
++    target_link_libraries(zmqproxy PRIVATE csp csp_common Threads::Threads ${LIBZMQ_LINK_LIBRARIES})
++  endif()
+ endif()
+diff --git a/examples/csp_sfp_server_client.c b/examples/csp_sfp_server_client.c
+index 7c43de63..884963ed 100644
+--- a/examples/csp_sfp_server_client.c
++++ b/examples/csp_sfp_server_client.c
+@@ -16,6 +16,11 @@
+ #include <getopt.h>
+ #include <pthread.h>
+ 
++#ifdef __QNX__
++/* QNX names the timed join without the GNU suffix. Same arguments. */
++#define pthread_timedjoin_np pthread_timedjoin
++#endif
++
+ #define RECEIVER_ADDRESS 0
+ #define RECEIVER_PORT    10
+ #define TIMEOUT          10000  /* in ms */
+diff --git a/samples/posix/CMakeLists.txt b/samples/posix/CMakeLists.txt
+index d8d90678..ca10b855 100644
+--- a/samples/posix/CMakeLists.txt
++++ b/samples/posix/CMakeLists.txt
+@@ -1,4 +1,6 @@
+-add_subdirectory(simple-send-canbus)
++if(LIBSOCKETCAN_FOUND)
++  add_subdirectory(simple-send-canbus)
++endif()
+ add_subdirectory(simple-send-usart)
+ add_subdirectory(hmac)
+ add_subdirectory(simple-send-udp)
+diff --git a/samples/posix/simple-sfp-send-recv/src/main.c b/samples/posix/simple-sfp-send-recv/src/main.c
+index 676c740d..35fa55e7 100644
+--- a/samples/posix/simple-sfp-send-recv/src/main.c
++++ b/samples/posix/simple-sfp-send-recv/src/main.c
+@@ -16,6 +16,11 @@
+ #include <errno.h>
+ #include <pthread.h>
+ 
++#ifdef __QNX__
++/* QNX names the timed join without the GNU suffix. Same arguments. */
++#define pthread_timedjoin_np pthread_timedjoin
++#endif
++
+ #define RECEIVER_ADDRESS 0
+ #define RECEIVER_PORT    10
+ #define CONN_OPTS        CSP_O_CRC32
+@@ -121,6 +126,11 @@ static int loopback_tx(csp_iface_t * iface, uint16_t via, csp_packet_t * packet,
+ 
+ int main(int argc, char * argv[]) {
+     /* open existing file */
++    if (argc < 3) {
++        csp_print("Usage: %s <file-to-send> <file-to-write>\n", argv[0]);
++        return 1;
++    }
++
+     send_file.handle = fopen(argv[1], "rb");
+     if (!send_file.handle) {
+         csp_print("Failed to open file %s\n", argv[1]);

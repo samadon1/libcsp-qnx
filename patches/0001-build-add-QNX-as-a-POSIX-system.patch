@@ -1,0 +1,26 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 5dec76c2..97ea846a 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -59,6 +59,9 @@ set_property(CACHE CSP_DRIVER_USART PROPERTY STRINGS linux posix)
+ 
+ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+   set(CSP_POSIX 1)
++elseif(CMAKE_SYSTEM_NAME STREQUAL "QNX")
++  set(CSP_POSIX 1)
++  set(CSP_QNX 1)
+ elseif(CMAKE_SYSTEM_NAME STREQUAL "CYGWIN")
+   set(CSP_POSIX 1)
+   message(WARNING "CYGWIN detected: experimental port and ethernet not implemented")
+diff --git a/src/arch/CMakeLists.txt b/src/arch/CMakeLists.txt
+index a98e0f0c..2dabd966 100644
+--- a/src/arch/CMakeLists.txt
++++ b/src/arch/CMakeLists.txt
+@@ -1,4 +1,6 @@
+-if(CSP_POSIX)
++if(CSP_QNX)
++  add_subdirectory(qnx)
++elseif(CSP_POSIX)
+   add_subdirectory(posix)
+ elseif(CSP_FREERTOS)
+   add_subdirectory(freertos)
