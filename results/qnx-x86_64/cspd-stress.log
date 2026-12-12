@@ -1,0 +1,89 @@
+QNX qnxqemu 8.0.0 2026/06/05-16:26:03EDT x86pc x86_64
+
+== options that make no sense are refused at start
+PASS  cspd -V 3 is refused
+PASS  cspd -V 1 -m 10 is refused
+PASS  cspd -m 15 is refused
+PASS  cspd -a 99999 is refused
+PASS  cspd -U 0:0 is refused
+PASS  cspd -l 70000 is refused
+
+cspd memory before: 1384K 412K 512K/1280K
+== taking addresses
+PASS  one process cannot take every address
+PASS  four processes join, send and leave 2000 times each
+      churn: 2000 of 2000 join, send, leave cycles completed as node 17
+      churn: 2000 of 2000 join, send, leave cycles completed as node 18
+      churn: 2000 of 2000 join, send, leave cycles completed as node 19
+      churn: 2000 of 2000 join, send, leave cycles completed as node 20
+PASS  no address is left behind
+== descriptors that are not the owner's
+      parent writes as 17: accepted
+      child writes as 17 through the inherited descriptor: Operation not permitted
+      child reads through the inherited descriptor: Operation not permitted
+PASS  a forked child cannot use its parent's address
+      read with an 8 byte buffer: Message too long
+      read with a 0 byte buffer: returns 0
+PASS  a read too small for a frame is refused, not cut short
+== floods
+      flood: 17 -> 18, 50000 accepted, 0 refused, 67695 frames/s
+      sink: node 18 received 16762 frames
+PASS  after a flood at a reading node, the bus answers
+PASS  during a flood at a node that never reads, others get every ping
+      flood: 17 -> 19, 20000 accepted, 0 refused, 64480 frames/s
+      flood: 17 -> 16, 46718 accepted, 3282 refused, last error: No buffer space available, 35350 frames/s
+      flood: 17 -> 1, 46886 accepted, 3114 refused, last error: No buffer space available, 36440 frames/s
+      flood: 17 -> 16383, 20000 accepted, 0 refused, 42233 frames/s
+      flood: 17 -> 25, 0 accepted, 20000 refused, last error: No route to host, 63353 frames/s
+PASS  after floods at cspd, off the bus, broadcast and at nobody: nodes answer
+PASS  and cspd itself answers
+PASS  every libcsp buffer is back
+PASS  during a flood at cspd, node to node traffic is untouched
+== random input
+      fuzz: seed 1, 20000 operations, 7966 accepted, 12034 refused
+      fuzz: seed 2, 20000 operations, 7853 accepted, 12147 refused
+      fuzz: seed 3, 20000 operations, 7896 accepted, 12104 refused
+      fuzz: seed 4, 20000 operations, 8020 accepted, 11980 refused
+      fuzz: seed 5, 20000 operations, 8027 accepted, 11973 refused
+PASS  after 100000 random writes, reads and devctls: nodes answer
+PASS  and cspd itself answers
+== requests cspd must never serve
+      memory read:  no reply
+      memory write: no reply
+      route change: no reply
+      reboot and shutdown requests sent
+      round trip min 21 us, mean 166 us, max 449 us (32 byte payload)
+      20 of 20 pings answered
+PASS  memory read, memory write and route change get no reply
+PASS  cspd is still there after them and after reboot and shutdown requests
+PASS  the refusals are counted
+== urgent frames go first
+      read order: 255(critical) 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14
+PASS  a critical frame sent after 40 low priority ones is read first
+PASS  it pushed out a low priority frame, not the other way round
+== poll() and the tap
+      poll: node 19, 1183 frames read after 61 wakeups, 15 quiet timeouts
+PASS  a node waiting in poll() is woken and reads its frames
+        0.720268     17:20 >    19:20  norm  flags 00   32 bytes
+        0.720427     17:20 >    19:20  norm  flags 00   32 bytes
+        0.720481     17:20 >    19:20  norm  flags 00   32 bytes
+        0.720550     17:20 >    19:20  norm  flags 00   32 bytes
+        0.720570     17:20 >    19:20  norm  flags 00   32 bytes
+PASS  csptap shows the traffic without being a node
+PASS  and the tap does not appear as a node
+== leaving the bus without exiting
+PASS  csp_qnxbus_close() releases the address while the process lives
+PASS  and the process carries on
+== memory
+cspd memory after:  1384K 412K 512K/1280K
+PASS  cspd memory use is unchanged
+PASS  log lines were held back, not written without limit
+      cspd wrote 0 lines to stderr
+== stopping
+PASS  SIGTERM is logged before cspd goes
+== sending rate limit (-R 500)
+      flood: 17 -> 18, 86 accepted, 4914 refused, last error: Resource temporarily unavailable, 67334 frames/s
+PASS  a node sending 5000 frames at once gets about its burst through (86)
+PASS  the sender is the one charged (LIMITED column)
+
+34 passed, 0 failed

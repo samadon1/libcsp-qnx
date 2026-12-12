@@ -1,4 +1,5 @@
 #!/bin/bash
+# shellcheck disable=SC2001  # sed is clearer than parameter expansion for indenting
 # Runs on the QNX target, in a directory holding cspd, cspnode, busprobe and
 # busstress. Tries to break cspd the way a faulty or hostile local process
 # would, and checks that the bus keeps working for everyone else.

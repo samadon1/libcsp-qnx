@@ -53,6 +53,6 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq shellcheck codespell
       - name: shellcheck
-        run: shellcheck -x build.sh scripts/*.sh demo/run-demo.sh cspd/test/*.sh codelab/build.sh
+        run: shellcheck -x build.sh scripts/*.sh demo/run-demo.sh cspd/test/*.sh codelab/build.sh bench/run-bench.sh
       - name: codespell
         run: codespell --skip="./.git,./build,./results" -L "inout,ans"

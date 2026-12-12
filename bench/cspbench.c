@@ -163,6 +163,13 @@ static int run_ping(unsigned dst, long count, long warmup, int size, int gap_us,
 		}
 		if (reply == NULL) {
 			lost++;
+			if ((got == 0 && lost == 25) || lost == 300) {
+				/* Nothing, or far too little, is getting through. Each
+				 * further try would cost another timeout and say the
+				 * same. Report what there is. */
+				count = i + 1;
+				break;
+			}
 		} else {
 			uint64_t d = t1 - t0;
 			sample[got++] = d > 0xffffffffu ? 0xffffffffu : (uint32_t)d;
@@ -174,7 +181,14 @@ static int run_ping(unsigned dst, long count, long warmup, int size, int gap_us,
 	double elapsed = (double)(now_ns() - started) / 1e9;
 
 	if (got == 0) {
-		printf("%-22s %4d B  no replies (%ld sent)\n", label, size, count);
+		printf("%-22s %4d B  no reply to any of the first %ld round trips (200 ms each), gave up\n", label, size, count);
+		if (csv != NULL) {
+			FILE * f = fopen(csv, "a");
+			if (f != NULL) {
+				fprintf(f, "%s,%d,0,%ld,,,,,,,,0\n", label, size, count);
+				fclose(f);
+			}
+		}
 		return 1;
 	}
 	qsort(sample, (size_t)got, sizeof(*sample), compare_u32);
@@ -183,6 +197,9 @@ static int run_ping(unsigned dst, long count, long warmup, int size, int gap_us,
 		sum += sample[i];
 	}
 	size_t n = (size_t)got;
+	if (lost >= 300) {
+		printf("%-22s %4d B  stopped after %ld lost round trips out of %ld:\n", label, size, lost, got + lost);
+	}
 	printf("%-22s %4d B  n %-7ld lost %-5ld min %7.1f  p50 %7.1f  p90 %7.1f  p99 %7.1f  p99.9 %8.1f  max %9.1f  mean %7.1f us  %7.0f rt/s\n",
 		   label, size, got, lost, sample[0] / 1000.0, percentile(sample, n, 50), percentile(sample, n, 90),
 		   percentile(sample, n, 99), percentile(sample, n, 99.9), sample[n - 1] / 1000.0, sum / (double)n / 1000.0,

@@ -15,6 +15,7 @@ PASS  200 byte payload
 PASS  second process cannot take address 17
 PASS  address outside the bus subnet is refused
 PASS  the router's own address is refused
+PASS  an address reserved for another user is refused (-o 30:0)
 PASS  write before attaching is refused
 PASS  node 20 cannot send a frame that claims to come from node 17
 PASS  the refusal is logged
@@ -32,20 +33,22 @@ PASS  traffic flows again
 == system log
 PASS  events are in the QNX system log (slog2info)
 == round trip time, node to node through cspd (1000 pings)
-round trip min 25 us, mean 203 us, max 769 us (32 byte payload)
+round trip min 25 us, mean 201 us, max 848 us (32 byte payload)
 1000 of 1000 pings answered
 
 == /dev/csp/nodes
-ADDR  NAME            PID      UP(s)   FROM      TO        QUEUED  DROP    SPOOF
-18    payload         14721055 2       0         0         0       0       0
-17    power           14327837 2       1020      1020      0       0       0
+ADDR  NAME            PID      UP(s)   FROM      TO        QUEUED  DROP    SPOOF   LIMITED
+18    payload         18571296 2       0         0         0       0       0       0
+17    power           18153502 2       1020      1020      0       0       0       0
 == /dev/csp/stats
 router address 16/10, CSP version 2, up 2 s
 attached 4, detached 2, switched 2040, no such node 0, free buffers 14
+service requests refused 0, log lines held back 0
+tap readers 0, frames pushed out by more urgent ones 0
 
 IFACE    ADDR      TX        RX        TXERR    RXERR    DROP    TXBYTES    RXBYTES
 LOOP     0/14      0         0         0        0        0       0          0
 BUS      16/10     0         0         0        0        0       0          0
 UDP      2/10      0         0         0        0        0       0          0
 
-25 passed, 0 failed
+26 passed, 0 failed

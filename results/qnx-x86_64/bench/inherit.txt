@@ -1,0 +1,7 @@
+$ pidin -p cspd -F "%N %I %p %J"     (idle, as started: priority 10)
+cspd               17563679-01  10r RECEIVE       
+cspd               17563679-02  10r SIGWAITINFO   
+
+$ pidin -p cspd -F "%N %I %p %J"     (while two priority 30 nodes exchange frames through it)
+cspd               17563679-01  30r RUNNING       
+cspd               17563679-02  10r SIGWAITINFO   
