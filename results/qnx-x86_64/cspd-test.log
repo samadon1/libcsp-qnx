@@ -10,6 +10,7 @@ PASS  node 17 attached
 PASS  node 18 attached
 PASS  node to node ping through cspd (19 to 17)
 PASS  node pings cspd itself (19 to 16)
+PASS  cspd answers a free memory request after giving up its privileges
 PASS  200 byte payload
 == what cspd refuses
 PASS  second process cannot take address 17
@@ -33,22 +34,22 @@ PASS  traffic flows again
 == system log
 PASS  events are in the QNX system log (slog2info)
 == round trip time, node to node through cspd (1000 pings)
-round trip min 25 us, mean 204 us, max 675 us (32 byte payload)
+round trip min 24 us, mean 191 us, max 742 us (32 byte payload)
 1000 of 1000 pings answered
 
 == /dev/csp/nodes
 ADDR  NAME            PID      UP(s)   FROM      TO        QUEUED  DROP    SPOOF   LIMITED
-17    power           49303580 2       1020      1020      0       0       0       0
-18    payload         49721374 2       0         0         0       0       0       0
+17    power           159404060 1       1020      1020      0       0       0       0
+18    payload         159846430 1       0         0         0       0       0       0
 == /dev/csp/stats
-router address 16/10, CSP version 2, up 2 s
+router address 16/10, CSP version 2, up 1 s
 attached 4, detached 2, switched 2040, no such node 0, free buffers 14
 service requests refused 0, log lines held back 0
-tap readers 0, frames pushed out by more urgent ones 0, refused by a rule 0, priority lowered 0
+tap readers 0, frames pushed out by more urgent ones 0, refused by a rule 0, not asked for 0, priority lowered 0
 
 IFACE    ADDR      TX        RX        TXERR    RXERR    DROP    TXBYTES    RXBYTES
 LOOP     0/14      0         0         0        0        0       0          0
 BUS      16/10     0         0         0        0        0       0          0
 UDP      2/10      0         0         0        0        0       0          0
 
-26 passed, 0 failed
+27 passed, 0 failed

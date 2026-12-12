@@ -1,0 +1,56 @@
+QNX qnxqemu 8.0.0 2026/06/05-16:26:03EDT x86pc x86_64
+cspd pid 96292894, memory at the start: 1384K 416K 512K/1280K
+round 10, 14 s: memory 1384K 416K 512K/1280K, node pings answered 500 of 500, 1 node(s) attached
+round 20, 28 s: memory 1384K 416K 512K/1280K, node pings answered 1000 of 1000, 1 node(s) attached
+round 30, 42 s: memory 1384K 416K 512K/1280K, node pings answered 1500 of 1500, 1 node(s) attached
+round 40, 55 s: memory 1384K 416K 512K/1280K, node pings answered 2000 of 2000, 1 node(s) attached
+round 50, 69 s: memory 1384K 416K 512K/1280K, node pings answered 2500 of 2500, 1 node(s) attached
+round 60, 83 s: memory 1384K 416K 512K/1280K, node pings answered 3000 of 3000, 1 node(s) attached
+round 70, 96 s: memory 1384K 416K 512K/1280K, node pings answered 3500 of 3500, 1 node(s) attached
+round 80, 110 s: memory 1384K 416K 512K/1280K, node pings answered 4000 of 4000, 1 node(s) attached
+round 90, 124 s: memory 1384K 416K 512K/1280K, node pings answered 4500 of 4500, 1 node(s) attached
+round 100, 138 s: memory 1384K 416K 512K/1280K, node pings answered 5000 of 5000, 1 node(s) attached
+round 110, 151 s: memory 1384K 416K 512K/1280K, node pings answered 5500 of 5500, 1 node(s) attached
+round 120, 165 s: memory 1384K 416K 512K/1280K, node pings answered 6000 of 6000, 1 node(s) attached
+round 130, 179 s: memory 1384K 416K 512K/1280K, node pings answered 6500 of 6500, 1 node(s) attached
+round 140, 192 s: memory 1384K 416K 512K/1280K, node pings answered 7000 of 7000, 1 node(s) attached
+round 150, 206 s: memory 1384K 416K 512K/1280K, node pings answered 7500 of 7500, 1 node(s) attached
+round 160, 220 s: memory 1384K 416K 512K/1280K, node pings answered 8000 of 8000, 1 node(s) attached
+round 170, 233 s: memory 1384K 416K 512K/1280K, node pings answered 8500 of 8500, 1 node(s) attached
+round 180, 247 s: memory 1384K 416K 512K/1280K, node pings answered 9000 of 9000, 1 node(s) attached
+round 190, 261 s: memory 1384K 416K 512K/1280K, node pings answered 9500 of 9500, 1 node(s) attached
+round 200, 274 s: memory 1384K 416K 512K/1280K, node pings answered 10000 of 10000, 1 node(s) attached
+round 210, 288 s: memory 1384K 416K 512K/1280K, node pings answered 10500 of 10500, 1 node(s) attached
+round 220, 302 s: memory 1384K 416K 512K/1280K, node pings answered 11000 of 11000, 1 node(s) attached
+round 230, 315 s: memory 1384K 416K 512K/1280K, node pings answered 11500 of 11500, 1 node(s) attached
+round 240, 329 s: memory 1384K 416K 512K/1280K, node pings answered 12000 of 12000, 1 node(s) attached
+round 250, 343 s: memory 1384K 416K 512K/1280K, node pings answered 12500 of 12500, 1 node(s) attached
+round 260, 357 s: memory 1384K 416K 512K/1280K, node pings answered 13000 of 13000, 1 node(s) attached
+round 270, 370 s: memory 1384K 416K 512K/1280K, node pings answered 13500 of 13500, 1 node(s) attached
+round 280, 384 s: memory 1384K 416K 512K/1280K, node pings answered 14000 of 14000, 1 node(s) attached
+round 290, 398 s: memory 1384K 416K 512K/1280K, node pings answered 14500 of 14500, 1 node(s) attached
+round 300, 411 s: memory 1384K 416K 512K/1280K, node pings answered 15000 of 15000, 1 node(s) attached
+round 310, 425 s: memory 1384K 416K 512K/1280K, node pings answered 15500 of 15500, 1 node(s) attached
+round 320, 439 s: memory 1384K 416K 512K/1280K, node pings answered 16000 of 16000, 1 node(s) attached
+round 330, 452 s: memory 1384K 416K 512K/1280K, node pings answered 16500 of 16500, 1 node(s) attached
+round 340, 466 s: memory 1384K 416K 512K/1280K, node pings answered 17000 of 17000, 1 node(s) attached
+round 350, 480 s: memory 1384K 416K 512K/1280K, node pings answered 17500 of 17500, 1 node(s) attached
+round 360, 493 s: memory 1384K 416K 512K/1280K, node pings answered 18000 of 18000, 1 node(s) attached
+round 370, 507 s: memory 1384K 416K 512K/1280K, node pings answered 18500 of 18500, 1 node(s) attached
+round 380, 521 s: memory 1384K 416K 512K/1280K, node pings answered 19000 of 19000, 1 node(s) attached
+round 390, 534 s: memory 1384K 416K 512K/1280K, node pings answered 19500 of 19500, 1 node(s) attached
+round 400, 548 s: memory 1384K 416K 512K/1280K, node pings answered 20000 of 20000, 1 node(s) attached
+round 410, 562 s: memory 1384K 416K 512K/1280K, node pings answered 20500 of 20500, 1 node(s) attached
+round 420, 575 s: memory 1384K 416K 512K/1280K, node pings answered 21000 of 21000, 1 node(s) attached
+round 430, 589 s: memory 1384K 416K 512K/1280K, node pings answered 21500 of 21500, 1 node(s) attached
+
+rounds: 438
+pings from one honest node to another during the abuse: 21900 of 21900 answered
+pings to the router itself while it was being flooded:  21900 of 21900 answered (it sheds load from local nodes to keep buffers for the outside links)
+cspd memory at the start: 1384K 416K 512K/1280K
+cspd memory at the end:   1384K 416K 512K/1280K
+PASS  cspd is the same process as at the start
+PASS  every ping was answered (21900 of 21900)
+PASS  memory use never changed (1384K 416K 512K/1280K)
+PASS  every libcsp buffer is back
+PASS  no address was left behind

@@ -37,7 +37,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <errno.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -125,13 +124,11 @@ static int run_flood(unsigned addr, unsigned dst, int size, int seconds, int gap
 			usleep((useconds_t)gap_us);
 		}
 		/* A fixed rate, so that two transports can be given the same load. */
-		if (rate > 0) {
-			/* Sleep until this frame's slot, so that the flood is frames
-			 * a second and not also a busy CPU. */
-			uint64_t slot = start + (uint64_t)((double)sent * 1e9 / (double)rate);
-			struct timespec until = {.tv_sec = (time_t)(slot / 1000000000u), .tv_nsec = (long)(slot % 1000000000u)};
-			while (!stop_flood && clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &until, NULL) == EINTR) {
-			}
+		/* Paced by spinning: a sleep ends on a timer tick, and in a trial the
+		 * flood then reached half the rate asked for. So a paced flooder
+		 * also keeps a CPU busy, which docs/BENCHMARKS.md says. */
+		while (rate > 0 && !stop_flood && now_ns() < start + sent * (1000000000u / (uint64_t)rate)) {
+			sched_yield();
 		}
 	}
 	double took = (double)(now_ns() - start) / 1e9;

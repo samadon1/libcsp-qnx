@@ -203,5 +203,6 @@ fi
 if want 5b; then
 	# The hub again, with the flood held to what cspd let through in part 5.
 	echo "== 5b. the same through the hub, each flooding node held to ${FLOOD_RATE:-25000} frames a second"
+	echo "      (a lost round trip costs the 200 ms timeout, so fewer samples: $FEW)"
 	flooded_node "zmq" "-r ${FLOOD_RATE:-25000}"
 fi

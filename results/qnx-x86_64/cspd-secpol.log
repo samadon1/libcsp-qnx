@@ -4,12 +4,13 @@ policy in force: policy id:cf0e0d97 (immutable)
 == only the type cspd_t may register /dev/csp
 PASS  a router started under a node's type cannot start
 == the real router, started as cspd_t
-PASS  it starts
+PASS  it starts, with its UDP ground link open
 PASS  it has given up every ability
 PASS  it now runs under a type the policy grants nothing
 == nodes, started as cspnode_t and as an ordinary user
 PASS  a node reaches another node
 PASS  a node reaches the router
+PASS  the router still answers a free memory request
 PASS  a forged source address is still refused
 == the tap, started as csptap_t
 PASS  it sees the traffic
@@ -17,4 +18,4 @@ PASS  it sees the traffic
 PASS  it cannot open the bus, whatever user it runs as
 PASS  it cannot open the tap
 
-10 passed, 0 failed
+11 passed, 0 failed
