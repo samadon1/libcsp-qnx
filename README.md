@@ -150,7 +150,7 @@ The script runs these steps and prints a transcript (a saved one is in `results/
 7. **The router is killed and restarted** under the running subsystems. They rejoin on their own.
 8. With the supervisor's restart delay set to zero, the ground station measures how long a crashed subsystem is away.
 
-From step 8 on the QEMU/KVM guest: the payload answered the ground again 82 to 103 ms after the crash command was sent, measured from Linux with pings every 20 ms. The system log on the target shows the new process attached 8 ms after the old one was detached. These are emulator numbers.
+From step 8 on the QEMU/KVM guest: the payload answered the ground again 82 to 103 ms after the crash command was sent, measured from Linux with pings every 20 ms. The system log on the target shows the new process attached 8 to 10 ms after the old one was detached. These are emulator numbers.
 
 `demo/README.md` has the same demo as commands to type by hand in two terminals.
 
@@ -182,7 +182,8 @@ This repository holds only the porting work. Upstream libcsp is fetched at the c
 | `patches/` | Portability fixes applied to upstream |
 | `qnx/` | QNX specific sources and toolchain files |
 | `scripts/` | Dependency build and on target test runners |
-| `docs/` | Porting notes |
+| `docs/` | Porting notes and the design of `cspd` |
+| `codelab/` | Tutorial: a message bus in a QNX resource manager |
 | `results/` | Test logs captured on the target, and the Linux baseline |
 | `cspd/` | The CSP router as a QNX resource manager, its client interface, test tools |
 | `demo/` | Three simulated subsystems and a supervisor for QNX, a ground station for Linux, a scripted run |
@@ -191,6 +192,14 @@ This repository holds only the porting work. Upstream libcsp is fetched at the c
 
 - Project: https://github.com/libcsp/libcsp
 - Pinned commit: see `UPSTREAM`
+- Pull request adding QNX support to libcsp: https://github.com/libcsp/libcsp/pull/1062
+- Pull request adding a libcsp recipe to the QNX ports collection: https://github.com/qnx-ports/build-files/pull/378 (a draft until the first one is merged)
+
+The pull request to libcsp carries the same changes as `patches/` and `qnx/arch`, split into seven commits. Its QNX files sit inside `src/arch/posix` to match how upstream handles Cygwin. It was tested separately on Linux and on the QNX target before it was opened.
+
+## Codelab
+
+[`codelab/`](codelab/README.md) is a step by step tutorial that builds a small message bus as a QNX resource manager: registering a path, identifying the sender, a `read()` that blocks, the unblock handler people forget, and death notification. It is the technique `cspd` is built on, in 150 lines.
 
 ## Licence
 

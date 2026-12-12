@@ -1,3 +1,7 @@
 build/
 *.o
 .DS_Store
+codelab/step1
+codelab/step2
+codelab/step3
+codelab/mbus
