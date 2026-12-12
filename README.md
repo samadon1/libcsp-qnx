@@ -13,7 +13,7 @@ It does not stop at making it compile. On QNX the bus between processes on one c
 ```
 ./build.sh
 scripts/run-on-target.sh qnxuser@<target-ip>                        # upstream unit tests and examples
-scripts/test-cspd.sh qnxuser@<target-ip> x86_64 <linux-libcsp-build>  # 27 router checks, then 50 attack checks
+scripts/test-cspd.sh qnxuser@<target-ip> x86_64 <linux-libcsp-build>  # 27 router checks, then 55 attack checks
 ```
 
 **Where the QNX specific work is:** `cspd/src/cspd.c` (the resource manager), `policy/cspd.secpol`, and the table under "How this uses QNX". **Tutorial:** `codelab/`.
@@ -34,12 +34,13 @@ Tested on QNX 8.0.0 x86_64 (the QNX Everywhere quick start image under QEMU with
 | QNX client to Linux server, UDP | 35 of 35 pings, 35 packets | `results/qnx-x86_64/interop/udp-*` |
 | Linux client to QNX server, ZeroMQ | 32 of 32 pings, 32 packets | `results/qnx-x86_64/interop/zmq-*` |
 | `cspd` router: 27 checks on the target | 27 passed, 0 failed | `results/qnx-x86_64/cspd-test.log` |
-| `cspd` under attack: floods, 100,000 random operations, forged frames, memory and reboot requests | 50 passed, 0 failed, memory use unchanged | `results/qnx-x86_64/cspd-stress.log` |
+| `cspd` under attack: floods, 100,000 random operations, forged frames, memory and reboot requests | 55 passed, 0 failed, memory use unchanged | `results/qnx-x86_64/cspd-stress.log` |
 | Ten minutes of the same abuse without a pause, every defence on: churn, floods, random operations, injected replies, management requests | 438 rounds, 21,900 of 21,900 pings between two honest nodes answered, memory use unchanged | `results/qnx-x86_64/cspd-soak.log` |
 | `cspd` on a target that enforces a QNX security policy: fake router refused, unlisted programs cannot connect, router holds no abilities | 11 passed, 0 failed | `results/qnx-x86_64/cspd-secpol.log` |
 | Round trip between two processes, one CPU: `cspd`, UDP loopback, ZeroMQ hub | median 21 / 195 / 1,522 microseconds | `results/qnx-x86_64/bench/bench.log` |
 | The same with the CPU kept busy by lower priority work | `cspd` unchanged (20.8), UDP 357, ZeroMQ hub delivers nothing until its broker is raised by hand, then 3,918 | `results/qnx-x86_64/bench/bench.log` |
 | One stock "read memory" request sent to a stock libcsp node on the ZeroMQ hub, and to the same node behind `cspd` with one rule | on the hub the node crashes; behind `cspd` it keeps running and the attempt is logged | `results/qnx-x86_64/trustcheck.log` |
+| One node asks another for its free memory 200 times while a third sends answers of its own | on the hub 172 false answers believed and 0 true ones; behind `cspd -S 16` 200 true answers | `results/qnx-x86_64/trustcheck.log` |
 | Linux ground station to processes behind `cspd` | every ping answered for the router and both nodes | `results/qnx-x86_64/cspd-ground.log` |
 | Demo: three subsystem processes, supervisor, Linux ground station, five faults | ran to the end, transcript saved | `results/qnx-x86_64/demo.log` |
 
@@ -143,7 +144,7 @@ cat /dev/csp/nodes
 ./cspnode -a 19 -p 17            # ping node 17 from a third process
 ```
 
-`scripts/test-cspd.sh qnxuser@<target-ip> x86_64 <linux-libcsp-build>` runs 27 checks of normal behaviour, including killing a node with `kill -9` and restarting the router under live nodes, then 50 checks that try to break it (`<linux-libcsp-build>` is a plain Linux build of upstream libcsp at the pinned commit, with `examples/csp_client` in it): floods, address grabbing, forged frames, inherited descriptors, 100,000 random operations, frames injected into another node's open requests, and the memory, route and reboot requests a stock libcsp node would obey. `cspd/test/soak-test.sh <seconds>` on the target keeps the abuse going for as long as it is told to.
+`scripts/test-cspd.sh qnxuser@<target-ip> x86_64 <linux-libcsp-build>` runs 27 checks of normal behaviour, including killing a node with `kill -9` and restarting the router under live nodes, then 55 checks that try to break it (`<linux-libcsp-build>` is a plain Linux build of upstream libcsp at the pinned commit, with `examples/csp_client` in it): floods, address grabbing, forged frames, inherited descriptors, 100,000 random operations, frames injected into another node's open requests, and the memory, route and reboot requests a stock libcsp node would obey. `cspd/test/soak-test.sh <seconds>` on the target keeps the abuse going for as long as it is told to.
 
 `docs/CSPD.md` describes the design and what it defends against. `docs/BENCHMARKS.md` has the measurements and how to repeat them.
 

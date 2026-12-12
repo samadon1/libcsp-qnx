@@ -1306,6 +1306,16 @@ int main(int argc, char * argv[]) {
 		return EXIT_FAILURE;
 	}
 
+	/* A ceiling for an address no node can have would protect nothing. */
+	for (unsigned int i = 0; i < ceiling_count; i++) {
+		unsigned int shift = host_bits - bus_mask;
+		unsigned int addr = ceilings[i].addr;
+		if (addr == bus_addr || (addr >> shift) != (bus_addr >> shift)) {
+			fprintf(stderr, "cspd: -C %u: not an address a node on bus %u/%u can have\n", ceilings[i].addr, bus_addr, bus_mask);
+			return EXIT_FAILURE;
+		}
+	}
+
 	/* Taken by task_signals(). Threads made from here on inherit the mask. */
 	sigset_t signals;
 	sigemptyset(&signals);

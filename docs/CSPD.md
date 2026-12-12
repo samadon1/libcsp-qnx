@@ -132,9 +132,17 @@ The "stock" column is not a guess for the management requests. `bench/run-trustc
 
 ### Answers nobody asked for (`-S`)
 
-The soak test found this one. An honest node pinging another lost about one ping in eight while a third node flooded the bus, although `cspd` had delivered everything. The cause is in how libcsp finds the connection for an incoming frame: for a connection the node opened itself, only the destination port has to match (`csp_conn_find_existing()` says so in its comment). A node's requests go out from ports 17 and up, so any frame sent to one of those ports is taken as part of whatever request is using it, whoever sent it. In the test, a node that sends nothing but small frames to another node's ports 17 to 24 leaves that node able to complete 10 to 13 pings of 200. I did not trace what happens inside libcsp after the frames are accepted, only that `csp_connect()` then fails at once.
+The soak test found this one. An honest node pinging another lost about one ping in eight while a third node flooded the bus, although `cspd` had delivered everything. The cause is in how libcsp finds the connection for an incoming frame: for a connection the node opened itself, only the destination port has to match (`csp_conn_find_existing()` says so in its comment, and gives the reason: answers to a broadcast come from anyone). A node's requests go out from ports 17 and up, so a frame sent to one of those ports is taken as the answer to whatever request is using it, whoever sent it. A ping then fails, because what came back is not the echo.
 
-A node cannot fix this for itself, because by the time libcsp sees the frame the question of who really sent it is gone. The router can. With `-S 16`, `cspd` treats ports above 16 as reply ports (16 is libcsp's default for the highest port a node can bind). When a node sends from one of its reply ports, `cspd` notes whom it asked and on which ports. A frame to a reply port is delivered only if it comes from the node that was asked, from the port that was asked, and goes to the port the request came from. Everything else is refused with `EACCES`, counted, and logged with both names. The same test with `-S 16`: 200 pings of 200, and not one injected frame accepted.
+For other requests it is worse than failing, because the false answer is believed. `bench/run-trustcheck.sh` (parts 3 to 5, log in `results/qnx-x86_64/trustcheck.log`) has node 17 ask node 18 for its free memory 200 times with libcsp's own `csp_get_memfree()`, while node 23 sends frames saying "12345 bytes free" to node 17's reply ports with libcsp's own `csp_sendto()`:
+
+| Where | Answers from node 18 | Told 12345 by node 23 | Nothing |
+|---|---|---|---|
+| libcsp's ZeroMQ hub | 0 | 172 | 28 |
+| `cspd` with its defaults | 0 | 200 | 0 |
+| `cspd -S 16` | 200 | 0 | 0 |
+
+libcsp could compare the sender's address too, but on a shared hub an address is whatever the sender writes in the header, so that would only move the problem. The router is the one place that knows who sent a frame. With `-S 16`, `cspd` treats ports above 16 as reply ports (16 is libcsp's default for the highest port a node can bind). When a node sends from one of its reply ports, `cspd` notes whom it asked and on which ports. A frame to a reply port is delivered only if it comes from the node that was asked, from the port that was asked, and goes to the port the request came from. Everything else is refused with `EACCES`, counted, and logged with both names. In the stress test a node under this attack completes 10 to 13 pings of 200 without `-S` and 200 of 200 with it.
 
 It is off unless asked for, because it has to know where the nodes' reply ports start, and it has limits:
 

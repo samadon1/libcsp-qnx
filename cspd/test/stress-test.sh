@@ -37,7 +37,7 @@ uname -a
 echo
 
 echo "== options that make no sense are refused at start"
-for args in "-V 3" "-V 1 -m 10" "-m 15" "-a 99999" "-U 0:0" "-l 70000" "-D 20:18" "-D 20:18:200" "-D 20:18:20x" "-C 17:4" "-C 17"; do
+for args in "-V 3" "-V 1 -m 10" "-m 15" "-a 99999" "-U 0:0" "-l 70000" "-D 20:18" "-D 20:18:200" "-D 20:18:20x" "-C 17:4" "-C 17" "-C 40:3" "-C 16:3" "-S 63" "-S x"; do
 	# shellcheck disable=SC2086
 	# Refused means: it has exited, and it said why itself.
 	# shellcheck disable=SC2024
@@ -143,7 +143,10 @@ expect "csptap shows the traffic without being a node" "17:.* >    19:9 " cat ta
 echo "== leaving the bus without exiting"
 ./cspnode -a 24 -n leaver -p 21 -c 5 -q -x 2 > leaver.out 2>&1 & p=$!
 sleep 1
-refuse "csp_qnxbus_close() releases the address while the process lives" "^24 " cat /dev/csp/nodes
+expect "a node joins as 24 and pings" "node 24 (leaver) attached, pid $p\$" sudo -n slog2info -b cspd
+alive_now=no; kill -0 $p 2> /dev/null && alive_now=yes
+gone=yes; grep -q "^24 " /dev/csp/nodes && gone=no
+expect "csp_qnxbus_close() releases the address while the process lives" "alive yes, address gone yes" echo "alive $alive_now, address gone $gone"
 wait $p; expect "and the process carries on" "left the bus" cat leaver.out
 
 echo "== memory"
@@ -155,8 +158,9 @@ lines=$(wc -l < cspd.log)
 echo "      cspd wrote $lines lines to stderr"
 
 echo "== stopping"
+cspd_pid=$(pidin -p cspd -F "%a" | sed -n 2p | tr -d ' ')
 slay cspd > /dev/null 2>&1; sleep 0.5
-expect "SIGTERM is logged before cspd goes" "stopping on signal" sudo -n slog2info -b cspd
+expect "SIGTERM is logged before cspd goes" "cspd\.$cspd_pid .*stopping on signal 15" sudo -n slog2info -b cspd
 slay -f cspnode > /dev/null 2>&1
 
 echo "== traffic rules (-D 20:18:9: node 20 may not send to node 18, port 9)"

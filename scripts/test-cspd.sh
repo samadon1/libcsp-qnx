@@ -40,6 +40,10 @@ if [ -n "$LINUX" ]; then
 		timeout 10 "$LINUX/examples/csp_client" -u "$TARGET_IP" -a 1 -C "$dst" -T 4 > "$OUT/.ground.tmp" 2>&1 || status=1
 		grep -E "successfully|failed|rror" "$OUT/.ground.tmp" >> "$G" || status=1
 		grep -q "pinged the server 0 times" "$OUT/.ground.tmp" && status=1
+		sent=$(grep -c "^Ping address" "$OUT/.ground.tmp")
+		lost=$(grep -c "^Ping address.*result -" "$OUT/.ground.tmp")
+		echo "pings sent in the 4 seconds: $sent, unanswered: $lost" >> "$G"
+		[ "$lost" = 0 ] || status=1
 	done
 	rm -f "$OUT/.ground.tmp"
 	{

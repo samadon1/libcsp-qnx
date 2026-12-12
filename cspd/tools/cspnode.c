@@ -144,13 +144,14 @@ int main(int argc, char * argv[]) {
 			ok++;
 			if (!quiet) printf("ping %d -> %d: reply in %.0f us\n", addr, target, us);
 		} else {
-			/* Refused on the spot (no buffer, no connection) is a different
-			 * failure from a reply that never came. */
+			/* Failing on the spot (no buffer, no connection, or a frame
+			 * that is not the echo arriving first) is a different failure
+			 * from a reply that never came. */
 			double waited_ms = (t1.tv_sec - t0.tv_sec) * 1e3 + (t1.tv_nsec - t0.tv_nsec) / 1e6;
 			if (waited_ms < 500) {
 				not_sent++;
 			}
-			if (!quiet) printf("ping %d -> %d: %s\n", addr, target, waited_ms < 500 ? "could not be sent" : "no reply");
+			if (!quiet) printf("ping %d -> %d: %s\n", addr, target, waited_ms < 500 ? "failed at once" : "no reply");
 		}
 		fflush(stdout);
 		if (!quiet) usleep(100000);
@@ -160,8 +161,8 @@ int main(int argc, char * argv[]) {
 	}
 	printf("%d of %d pings answered\n", ok, count);
 	if (not_sent > 0) {
-		printf("%d could not be sent: this node had no free libcsp buffer or connection (%d buffers free now)\n", not_sent,
-			   csp_buffer_remaining());
+		printf("%d failed at once: refused inside this node, or something that was not the echo came back first\n",
+			   not_sent);
 	}
 	fflush(stdout);
 
