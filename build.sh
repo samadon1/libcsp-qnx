@@ -51,5 +51,14 @@ for A in "${ARCHS[@]}"; do
 		-DCMAKE_TOOLCHAIN_FILE="$ROOT/qnx/cmake/qnx-$A.cmake" \
 		-DCSP_SOURCE_DIR="$UP" > "$ROOT/build/cmake-cspd-$A.log"
 	ninja -C "$ROOT/build/cspd-$A"
+
+	# The benchmark needs ZeroMQ, to compare the bus with libcsp's own hub.
+	if [ -z "${CSP_NO_DEPS:-}" ]; then
+		echo "== benchmark for QNX $A"
+		cmake -S "$ROOT/bench" -B "$ROOT/build/bench-$A" -G Ninja \
+			-DCMAKE_TOOLCHAIN_FILE="$ROOT/qnx/cmake/qnx-$A.cmake" \
+			-DCSP_SOURCE_DIR="$UP" > "$ROOT/build/cmake-bench-$A.log"
+		ninja -C "$ROOT/build/bench-$A"
+	fi
 done
 echo "Done. libcsp is in build/qnx-<arch>/, cspd in build/cspd-<arch>/"

@@ -10,6 +10,8 @@
  *   busstress sink <addr> <seconds>      read and count frames
  *   busstress stall <addr> <seconds>     join and never read
  *   busstress fuzz <addr> <count> <seed> random frames, sizes and devctls
+ *   busstress inherit <addr>             fork, let the child use the address
+ *   busstress shortread <addr>           read with a buffer too small for a frame
  */
 
 #include <csp/interfaces/csp_if_qnxbus.h>
@@ -21,6 +23,7 @@
 #include <string.h>
 #include <time.h>
 #include <unistd.h>
+#include <sys/wait.h>
 
 #define HEADER 6
 
@@ -65,8 +68,8 @@ static int cmd_fill(int seconds) {
 			first_error = -fd;
 		}
 	}
-	printf("fill: holding %d addresses%s%s\n", held, first_error ? ", first refusal inside the subnet: " : "",
-		   first_error ? strerror(first_error) : "");
+	printf("fill: one process holds %d address%s%s%s\n", held, held == 1 ? "" : "es",
+		   first_error ? ", next one refused: " : "", first_error ? strerror(first_error) : "");
 	fflush(stdout);
 	sleep((unsigned)seconds);
 	return 0;
@@ -210,6 +213,43 @@ static int cmd_fuzz(unsigned addr, int count, unsigned seed) {
 	return 0;
 }
 
+static int cmd_inherit(unsigned addr) {
+	uint8_t frame[HEADER + 8] = {0};
+	int fd = join(addr, "parent", 0);
+	if (fd < 0) {
+		printf("inherit: cannot join as %u: %s\n", addr, strerror(-fd));
+		return 1;
+	}
+	header_v2(frame, 16, addr, 20);
+	printf("parent writes as %u: %s\n", addr, write(fd, frame, sizeof(frame)) > 0 ? "accepted" : strerror(errno));
+	fflush(stdout);
+	pid_t child = fork();
+	if (child == 0) {
+		printf("child writes as %u through the inherited descriptor: %s\n", addr,
+			   write(fd, frame, sizeof(frame)) > 0 ? "ACCEPTED" : strerror(errno));
+		printf("child reads through the inherited descriptor: %s\n",
+			   read(fd, frame, sizeof(frame)) >= 0 ? "ACCEPTED" : strerror(errno));
+		fflush(stdout);
+		_exit(0);
+	}
+	waitpid(child, NULL, 0);
+	close(fd);
+	return 0;
+}
+
+static int cmd_shortread(unsigned addr) {
+	uint8_t small[8];
+	int fd = join(addr, "short", O_NONBLOCK);
+	if (fd < 0) {
+		printf("shortread: cannot join as %u: %s\n", addr, strerror(-fd));
+		return 1;
+	}
+	printf("read with an 8 byte buffer: %s\n", read(fd, small, sizeof(small)) >= 0 ? "ACCEPTED" : strerror(errno));
+	printf("read with a 0 byte buffer: %s\n", read(fd, small, 0) == 0 ? "returns 0" : strerror(errno));
+	close(fd);
+	return 0;
+}
+
 int main(int argc, char * argv[]) {
 
 	if (argc >= 3 && strcmp(argv[1], "fill") == 0) {
@@ -228,7 +268,14 @@ int main(int argc, char * argv[]) {
 		return cmd_fuzz((unsigned)atoi(argv[2]), atoi(argv[3]), (unsigned)atoi(argv[4]));
 	}
 
+	if (argc >= 3 && strcmp(argv[1], "inherit") == 0) {
+		return cmd_inherit((unsigned)atoi(argv[2]));
+	}
+	if (argc >= 3 && strcmp(argv[1], "shortread") == 0) {
+		return cmd_shortread((unsigned)atoi(argv[2]));
+	}
+
 	fprintf(stderr, "busstress fill <s> | churn <addr> <n> | flood <addr> <dst> <n> [bytes] | sink <addr> <s> | "
-					"stall <addr> <s> | fuzz <addr> <n> <seed>\n");
+					"stall <addr> <s> | fuzz <addr> <n> <seed> | inherit <addr> | shortread <addr>\n");
 	return 2;
 }

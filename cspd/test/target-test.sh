@@ -22,11 +22,11 @@ expect() {
 start_cspd() {
 	# The log is ours on purpose: only cspd itself needs root.
 	# shellcheck disable=SC2024
-	sudo -n ./cspd -v -U "$ID" -u "$GROUND" >> cspd.log 2>&1 &
+	sudo -n ./cspd -v -U "$ID" -u "$GROUND" -o 30:0 >> cspd.log 2>&1 &
 	for _ in 1 2 3 4 5 6 7 8 9 10; do [ -e /dev/csp/bus ] && return 0; sleep 0.2; done
 	return 1
 }
-stop_all() { slay -f cspnode cspd > /dev/null 2>&1; sleep 0.3; }
+stop_all() { slay -f cspnode busstress cspd > /dev/null 2>&1; sleep 0.3; }
 
 stop_all; rm -f cspd.log
 uname -a
@@ -53,6 +53,7 @@ echo "== what cspd refuses"
 expect "second process cannot take address 17" "Address already in use" ./busprobe attach 17
 expect "address outside the bus subnet is refused" "attach as 40: [A-Z]" ./busprobe attach 40
 expect "the router's own address is refused" "attach as 16: [A-Z]" ./busprobe attach 16
+expect "an address reserved for another user is refused (-o 30:0)" "attach as 30: Permission denied" ./busprobe attach 30
 expect "write before attaching is refused" "write before attach: [A-Z]" ./busprobe raw
 out=$(./busprobe spoof 20 17 2>&1)
 if echo "$out" | grep -q "source 17 sent by node 20: Operation not permitted" && echo "$out" | grep -q "source 20 sent by node 20: accepted"; then

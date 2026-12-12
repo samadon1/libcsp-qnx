@@ -12,6 +12,7 @@
  */
 
 #include <csp/csp.h>
+#include <csp/csp_cmp.h>
 #include <csp/interfaces/csp_if_qnxbus.h>
 
 #include <math.h>
@@ -167,7 +168,14 @@ int main(int argc, char * argv[]) {
 				break;
 			}
 			default:
-				csp_service_handler(packet);
+				/* Ping, ident, uptime and the like. Not the stock handler's
+				 * memory access, route changes or reboot: see cspd.c. */
+				if (packet->id.dport == CSP_REBOOT || packet->id.dport == CSP_PS ||
+					(packet->id.dport == CSP_CMP && (packet->length < 2 || packet->data[1] != CSP_CMP_IDENT))) {
+					csp_buffer_free(packet);
+				} else {
+					csp_service_handler(packet);
+				}
 				continue;
 		}
 

@@ -47,17 +47,38 @@ typedef struct {
  * Join the bus served by cspd and register it as a libcsp interface.
  *
  * The interface becomes the default route. If cspd goes away the interface
- * keeps trying to rejoin with the same address.
+ * keeps trying to rejoin with the same address; frames sent meanwhile are
+ * dropped and counted in tx_error. See csp_qnxbus_is_connected().
+ *
+ * The address belongs to the calling process. A child made with fork()
+ * cannot use it and must join under an address of its own.
  *
  * @param path      bus device, NULL for #CSP_QNXBUS_DEFAULT_PATH
  * @param addr      CSP address to claim
  * @param node_name short name shown in /dev/csp/nodes
  * @param iface     set to the new interface, may be NULL
- * @return #CSP_ERR_NONE, #CSP_ERR_DRIVER if the bus cannot be opened,
- *         #CSP_ERR_USED if the address is taken, #CSP_ERR_INVAL if cspd
- *         refuses the address.
+ * @return #CSP_ERR_NONE, #CSP_ERR_DRIVER if the bus cannot be opened or
+ *         cspd will not give this process the address, #CSP_ERR_USED if the
+ *         address is taken, #CSP_ERR_INVAL if the address is not on the bus
+ *         or cspd runs another CSP version or a larger frame size.
  */
 int csp_qnxbus_open_and_add_interface(const char * path, uint16_t addr, const char * node_name, csp_iface_t ** iface);
+
+/**
+ * Whether the interface is joined to cspd right now.
+ *
+ * @return 1 if joined, 0 while cspd is away or for another kind of interface
+ */
+int csp_qnxbus_is_connected(csp_iface_t * iface);
+
+/**
+ * Leave the bus: stops the receive thread, removes the interface from
+ * libcsp and releases the address. The caller must have stopped sending
+ * through the interface first.
+ *
+ * @return #CSP_ERR_NONE, or #CSP_ERR_INVAL for another kind of interface
+ */
+int csp_qnxbus_close(csp_iface_t * iface);
 
 #ifdef __cplusplus
 }

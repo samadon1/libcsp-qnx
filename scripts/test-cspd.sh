@@ -19,7 +19,8 @@ TARGET_IP=$(ssh -G "$T" | awk '$1 == "hostname" { print $2 }')
 mkdir -p "$OUT"
 
 ssh "$T" 'mkdir -p csp-bus'
-scp -q "$B/cspd" "$B/cspnode" "$B/busprobe" "$ROOT/cspd/test/target-test.sh" "$T":csp-bus/
+scp -q "$B/cspd" "$B/cspnode" "$B/busprobe" "$B/busstress" "$ROOT/cspd/test/target-test.sh" \
+	"$ROOT/cspd/test/stress-test.sh" "$T":csp-bus/
 
 HOST_IP=$(ssh "$T" 'echo $SSH_CLIENT' | cut -d' ' -f1)
 ssh "$T" "cd csp-bus && ./target-test.sh $HOST_IP" | tee "$OUT/cspd-test.log"
@@ -48,6 +49,10 @@ if [ -n "$LINUX" ]; then
 	} >> "$G"
 	cat "$G"
 fi
+
+echo
+ssh "$T" "cd csp-bus && ./stress-test.sh" | tee "$OUT/cspd-stress.log"
+[ "${PIPESTATUS[0]}" -eq 0 ] || status=1
 
 ssh "$T" 'slay -f cspnode cspd > /dev/null 2>&1'
 exit "$status"

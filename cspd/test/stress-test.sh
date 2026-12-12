@@ -1,0 +1,148 @@
+#!/bin/bash
+# Runs on the QNX target, in a directory holding cspd, cspnode, busprobe and
+# busstress. Tries to break cspd the way a faulty or hostile local process
+# would, and checks that the bus keeps working for everyone else.
+#
+#   ./stress-test.sh
+
+cd "$(dirname "$0")" || exit 2
+ID="$(id -u):$(id -g)"
+pass=0; fail=0
+
+ok()   { echo "PASS  $1"; pass=$((pass + 1)); }
+bad()  { echo "FAIL  $1"; [ -n "${2:-}" ] && printf '%s\n' "$2" | sed 's/^/        /'; fail=$((fail + 1)); }
+expect() {
+	local desc=$1 want=$2; shift 2
+	local out; out=$("$@" 2>&1)
+	if echo "$out" | grep -q -- "$want"; then ok "$desc"; else bad "$desc" "$out"; fi
+}
+refuse() {
+	local desc=$1 unwanted=$2; shift 2
+	local out; out=$("$@" 2>&1)
+	if echo "$out" | grep -q -- "$unwanted"; then bad "$desc" "$out"; else ok "$desc"; fi
+}
+start_cspd() {
+	# shellcheck disable=SC2024
+	sudo -n ./cspd -U "$ID" "$@" >> cspd.log 2>&1 &
+	for _ in 1 2 3 4 5 6 7 8 9 10; do [ -e /dev/csp/bus ] && return 0; sleep 0.2; done
+	return 1
+}
+stop_all() { slay -f cspnode busstress cspd > /dev/null 2>&1; sleep 0.4; }
+memory() { pidin -p cspd mem 2> /dev/null | awk '$2 == 1 { print $(NF-2), $(NF-1), $NF; exit }'; }
+alive() { ./cspnode -a 22 -n check -p "$1" -c 50 -q 2>&1 | tail -1; }
+
+stop_all; rm -f cspd.log
+uname -a
+echo
+
+echo "== options that make no sense are refused at start"
+for args in "-V 3" "-V 1 -m 10" "-m 15" "-a 99999" "-U 0:0" "-l 70000"; do
+	# shellcheck disable=SC2086
+	if sudo -n ./cspd $args -d /dev/csp-bad > /dev/null 2>&1 & pid=$!; sleep 0.3; [ -e /dev/csp-bad/bus ]; then
+		bad "cspd $args"; sudo -n slay -f cspd > /dev/null 2>&1
+	else
+		ok "cspd $args is refused"
+	fi
+	wait $pid 2> /dev/null
+done
+
+start_cspd || { bad "cspd starts" "$(cat cspd.log)"; exit 1; }
+./cspnode -a 21 -n quiet > /dev/null 2>&1 &
+sleep 0.5
+before=$(memory)
+echo
+echo "cspd memory before: $before"
+
+echo "== taking addresses"
+expect "one process cannot take every address" "one process holds 1 address, next one refused: Too many links" ./busstress fill 0
+pids=""
+for a in 17 18 19 20; do ./busstress churn $a 2000 > "churn$a.out" & pids="$pids $!"; done
+# shellcheck disable=SC2086
+wait $pids
+expect "four processes join, send and leave 2000 times each" "^4$" sh -c "cat churn17.out churn18.out churn19.out churn20.out | grep -c '2000 of 2000'"
+cat churn1?.out churn20.out | sed 's/^/      /'
+expect "no address is left behind" "^1$" sh -c "grep -c '^[0-9]' /dev/csp/nodes"
+
+echo "== descriptors that are not the owner's"
+out=$(./busstress inherit 17)
+echo "$out" | sed 's/^/      /'
+if echo "$out" | grep -q ACCEPTED; then bad "a forked child cannot use its parent's address"; else ok "a forked child cannot use its parent's address"; fi
+out=$(./busstress shortread 17)
+echo "$out" | sed 's/^/      /'
+expect "a read too small for a frame is refused, not cut short" "8 byte buffer: Message too long" echo "$out"
+
+echo "== floods"
+./busstress sink 18 3 > sink.out & p=$!
+sleep 0.3
+./busstress flood 17 18 50000 | sed 's/^/      /'
+wait $p; sed 's/^/      /' sink.out
+expect "after a flood at a reading node, the bus answers" "50 of 50" alive 21
+
+./busstress stall 19 4 > /dev/null & p1=$!
+sleep 0.3
+./busstress flood 17 19 20000 > flood.out & p2=$!
+expect "during a flood at a node that never reads, others get every ping" "200 of 200" ./cspnode -a 22 -n check -p 21 -c 200 -q
+wait $p1 $p2; sed 's/^/      /' flood.out
+
+./busstress flood 17 16 50000 | sed 's/^/      /'
+./busstress flood 17 1 50000 | sed 's/^/      /'
+./busstress flood 17 16383 20000 | sed 's/^/      /'
+./busstress flood 17 25 20000 | sed 's/^/      /'
+sleep 0.5
+expect "after floods at cspd, off the bus, broadcast and at nobody: nodes answer" "50 of 50" alive 21
+expect "and cspd itself answers" "50 of 50" alive 16
+expect "every libcsp buffer is back" "free buffers 15" cat /dev/csp/stats
+
+./busstress flood 17 16 200000 > flood.out & p=$!
+expect "during a flood at cspd, node to node traffic is untouched" "200 of 200" ./cspnode -a 22 -n check -p 21 -c 200 -q
+wait $p
+
+echo "== random input"
+for seed in 1 2 3 4 5; do ./busstress fuzz 17 20000 $seed | sed 's/^/      /'; done
+expect "after 100000 random writes, reads and devctls: nodes answer" "50 of 50" alive 21
+expect "and cspd itself answers" "50 of 50" alive 16
+
+echo "== requests cspd must never serve"
+out=$(./cspnode -a 23 -n attacker -p 16 -c 20 -k -q 2>&1)
+echo "$out" | sed 's/^/      /'
+if echo "$out" | grep -q ANSWERED; then bad "memory read, memory write and route change get no reply"; else ok "memory read, memory write and route change get no reply"; fi
+expect "cspd is still there after them and after reboot and shutdown requests" "20 of 20" echo "$out"
+expect "the refusals are counted" "service requests refused [1-9]" cat /dev/csp/stats
+
+echo "== leaving the bus without exiting"
+./cspnode -a 24 -n leaver -p 21 -c 5 -q -x 2 > leaver.out 2>&1 & p=$!
+sleep 1
+refuse "csp_qnxbus_close() releases the address while the process lives" "^24 " cat /dev/csp/nodes
+wait $p; expect "and the process carries on" "left the bus" cat leaver.out
+
+echo "== memory"
+after=$(memory)
+echo "cspd memory after:  $after"
+if [ -n "$before" ] && [ "$before" = "$after" ]; then ok "cspd memory use is unchanged"; else bad "cspd memory use is unchanged" "$before / $after"; fi
+expect "log lines were held back, not written without limit" "log lines held back [1-9]" cat /dev/csp/stats
+lines=$(wc -l < cspd.log)
+echo "      cspd wrote $lines lines to stderr"
+
+echo "== stopping"
+slay cspd > /dev/null 2>&1; sleep 0.5
+expect "SIGTERM is logged before cspd goes" "stopping on signal" sudo -n slog2info -b cspd
+slay -f cspnode > /dev/null 2>&1
+
+echo "== sending rate limit (-R 500)"
+start_cspd -R 500
+./busstress sink 18 2 > /dev/null & p=$!
+sleep 0.3
+out=$(./busstress flood 17 18 5000)
+echo "      $out"
+accepted=$(echo "$out" | sed 's/.*, \([0-9]*\) accepted.*/\1/')
+if [ "$accepted" -gt 0 ] && [ "$accepted" -lt 600 ]; then ok "a node sending 5000 frames at once gets about its burst through ($accepted)"; else bad "rate limit" "$out"; fi
+wait $p
+./busstress flood 17 21 400000 > /dev/null & p=$!
+sleep 0.5
+expect "the sender is the one charged (LIMITED column)" "^17 .* [1-9][0-9]*$" cat /dev/csp/nodes
+wait $p
+stop_all
+
+echo
+echo "$pass passed, $fail failed"
+[ "$fail" -eq 0 ]
