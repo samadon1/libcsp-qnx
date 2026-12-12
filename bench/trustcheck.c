@@ -17,11 +17,13 @@
  *       libcsp's own csp_get_memfree(), and says how many answers were the
  *       server's and how many were FORGED_VALUE.
  *
- *   trustcheck -t zmq|bus -a <addr> -d <asker> [-n seconds] forge
+ *   trustcheck -t zmq|bus -a <addr> -d <asker> [-n seconds] [-p microseconds] forge
  *       A third node. Sends frames to the asker's reply ports that look like
  *       free memory answers saying FORGED_VALUE, with libcsp's own
  *       csp_sendto(). libcsp matches an answer to a request by port, not by
- *       sender, so whichever arrives first is taken.
+ *       sender, so whichever arrives first is taken. -p is the pause between
+ *       rounds of eight frames (default 300): the forger only has to send
+ *       more often than the real answer takes to come back.
  *
  * Nothing here is modified libcsp. The handler, the request and the hub are
  * upstream's.
@@ -65,13 +67,14 @@ static void * task_alive(void * param) {
 int main(int argc, char ** argv) {
 
 	const char * transport = "zmq";
-	int addr = -1, dst = -1, count = 0, opt;
-	while ((opt = getopt(argc, argv, "t:a:d:n:")) != -1) {
+	int addr = -1, dst = -1, count = 0, pause_us = 300, opt;
+	while ((opt = getopt(argc, argv, "t:a:d:n:p:")) != -1) {
 		switch (opt) {
 			case 't': transport = optarg; break;
 			case 'a': addr = atoi(optarg); break;
 			case 'd': dst = atoi(optarg); break;
 			case 'n': count = atoi(optarg); break;
+			case 'p': pause_us = atoi(optarg); break;
 			default: return 2;
 		}
 	}
@@ -181,7 +184,7 @@ int main(int argc, char ** argv) {
 				csp_sendto(CSP_PRIO_NORM, (uint16_t)dst, port, CSP_MEMFREE, CSP_O_CRC32, packet);
 				sent++;
 			}
-			usleep(300);
+			usleep((useconds_t)pause_us);
 		}
 		printf("sent %lu frames to node %d's reply ports, each saying \"%u bytes free\"\n", sent, dst, FORGED_VALUE);
 		return 0;

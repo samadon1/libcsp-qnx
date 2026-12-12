@@ -47,13 +47,14 @@ grep "refused" cspd.log | sed 's/^/    /'
 quiet
 echo
 
-# forged <transport>: node 17 asks node 18, node 23 answers for it.
+# forged <transport> <pause>: node 17 asks node 18, node 23 answers for it,
+# sending a round of eight frames and then pausing that many microseconds.
 forged() {
 	./trustcheck -t "$1" -a 18 victim > victim.out 2>&1 &
 	sleep 1.5
 	echo "nobody interfering:"
 	./trustcheck -t "$1" -a 17 -d 18 -n 20 ask | sed 's/^/    /'
-	./trustcheck -t "$1" -a 23 -d 17 -n 8 forge > forge.out 2>&1 &
+	./trustcheck -t "$1" -a 23 -d 17 -n 8 -p "$2" forge > forge.out 2>&1 &
 	forger=$!
 	sleep 1.5
 	echo "while node 23 sends its own answers to node 17:"
@@ -65,7 +66,9 @@ forged() {
 echo "== 3. Forged answers on libcsp's ZeroMQ hub. Node 17 asks node 18 how much memory it has free."
 ./zmqproxy > /dev/null 2>&1 &
 sleep 0.5
-forged zmq
+# A round trip through the hub takes over a millisecond, so the forger can
+# go slowly. Faster, and the hub itself falls over, which is a different test.
+forged zmq 1000
 quiet
 echo
 
@@ -73,7 +76,7 @@ echo "== 4. The same behind cspd with its defaults."
 # shellcheck disable=SC2024
 sudo -n ./cspd -U "$ID" > cspd.log 2>&1 &
 for _ in 1 2 3 4 5 6 7 8 9 10; do [ -e /dev/csp/bus ] && break; sleep 0.2; done
-forged bus
+forged bus 300
 quiet
 echo
 
@@ -81,6 +84,6 @@ echo "== 5. The same behind cspd started with -S 16 (a reply port takes only wha
 # shellcheck disable=SC2024
 sudo -n ./cspd -U "$ID" -S 16 > cspd.log 2>&1 &
 for _ in 1 2 3 4 5 6 7 8 9 10; do [ -e /dev/csp/bus ] && break; sleep 0.2; done
-forged bus
+forged bus 300
 grep "not asked for" /dev/csp/stats | sed 's/^ */cspd counted: /'
 quiet
