@@ -12,6 +12,8 @@
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
+repo="" commit=""
+# shellcheck source=/dev/null
 . "$ROOT/UPSTREAM"
 REF=${1:-$commit}
 WORK=$ROOT/build/check-linux

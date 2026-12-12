@@ -6,6 +6,7 @@
 #
 # The target user needs key based SSH and password free sudo (the QNX
 # Everywhere quick start image gives qnxuser both). cspd is left stopped.
+# shellcheck disable=SC2029  # commands are meant to expand here and run there
 set -uo pipefail
 
 T=${1:?usage: test-cspd.sh <user@target> [arch] [linux-libcsp-build-dir]}
@@ -25,19 +26,27 @@ ssh "$T" "cd csp-bus && ./target-test.sh $HOST_IP" | tee "$OUT/cspd-test.log"
 status=${PIPESTATUS[0]}
 
 if [ -n "$LINUX" ]; then
+	G=$OUT/cspd-ground.log
 	{
 		echo "Ground station: upstream libcsp csp_client on $(uname -sr), unmodified, over UDP"
 		echo "Target: $(ssh "$T" uname -a)"
-		for dst in 16 17 18; do
+	} > "$G"
+	for dst in 16 17 18; do
+		{
 			echo
 			echo "\$ csp_client -u <target> -a 1 -C $dst -T 4      (16 is cspd, 17 and 18 are processes behind it)"
-			timeout 10 "$LINUX/examples/csp_client" -u "$TARGET_IP" -a 1 -C "$dst" -T 4 2>&1 | grep -E "successfully|failed|rror"
-			[ "${PIPESTATUS[0]}" -eq 0 ] || status=1
-		done
+		} >> "$G"
+		timeout 10 "$LINUX/examples/csp_client" -u "$TARGET_IP" -a 1 -C "$dst" -T 4 > "$OUT/.ground.tmp" 2>&1 || status=1
+		grep -E "successfully|failed|rror" "$OUT/.ground.tmp" >> "$G" || status=1
+		grep -q "pinged the server 0 times" "$OUT/.ground.tmp" && status=1
+	done
+	rm -f "$OUT/.ground.tmp"
+	{
 		echo
 		echo "\$ cat /dev/csp/stats      (on the target, after)"
 		ssh "$T" cat /dev/csp/stats
-	} | tee "$OUT/cspd-ground.log"
+	} >> "$G"
+	cat "$G"
 fi
 
 ssh "$T" 'slay -f cspnode cspd > /dev/null 2>&1'

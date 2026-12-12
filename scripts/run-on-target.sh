@@ -5,6 +5,7 @@
 #   scripts/run-on-target.sh <user@host> [arch] [log-dir]
 #
 # Needs key based SSH access to the target.
+# shellcheck disable=SC2029  # commands are meant to expand here and run there
 set -euo pipefail
 
 T=${1:?usage: run-on-target.sh <user@host> [arch] [log-dir]}

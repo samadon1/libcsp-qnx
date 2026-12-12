@@ -12,7 +12,7 @@ ID="$(id -u):$(id -g)"
 pass=0; fail=0
 
 ok()   { echo "PASS  $1"; pass=$((pass + 1)); }
-bad()  { echo "FAIL  $1"; [ -n "$2" ] && echo "$2" | sed 's/^/        /'; fail=$((fail + 1)); }
+bad()  { echo "FAIL  $1"; [ -n "${2:-}" ] && printf '%s\n' "$2" | sed 's/^/        /'; fail=$((fail + 1)); }
 # expect <description> <text that must appear> <command...>
 expect() {
 	local desc=$1 want=$2; shift 2
@@ -20,6 +20,8 @@ expect() {
 	if echo "$out" | grep -q -- "$want"; then ok "$desc"; else bad "$desc" "$out"; fi
 }
 start_cspd() {
+	# The log is ours on purpose: only cspd itself needs root.
+	# shellcheck disable=SC2024
 	sudo -n ./cspd -v -U "$ID" -u "$GROUND" >> cspd.log 2>&1 &
 	for _ in 1 2 3 4 5 6 7 8 9 10; do [ -e /dev/csp/bus ] && return 0; sleep 0.2; done
 	return 1

@@ -35,5 +35,9 @@ add_executable(busprobe tools/busprobe.c)
 target_include_directories(busprobe PRIVATE include)
 target_link_libraries(busprobe PRIVATE csp)
 
+add_executable(busstress tools/busstress.c)
+target_include_directories(busstress PRIVATE include)
+target_link_libraries(busstress PRIVATE csp)
+
 # The demo subsystems that run on this bus
 add_subdirectory(../demo demo)

@@ -13,6 +13,8 @@ set -euo pipefail
 : "${QNX_TARGET:?source qnxsdp-env.sh first}"
 ROOT=$(cd "$(dirname "$0")" && pwd)
 ARCHS=("${@:-x86_64}")
+repo="" commit=""
+# shellcheck source=/dev/null
 . "$ROOT/UPSTREAM"
 UP=$ROOT/build/upstream
 STAGE=$ROOT/build/stage

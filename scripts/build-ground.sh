@@ -4,6 +4,8 @@
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
+repo="" commit=""
+# shellcheck source=/dev/null
 . "$ROOT/UPSTREAM"
 UP=$ROOT/build/upstream-pristine
 

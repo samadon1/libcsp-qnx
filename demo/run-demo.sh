@@ -6,6 +6,8 @@
 # Needs: ./build.sh x86_64 and scripts/build-ground.sh already run, a QNX 8.0
 # target reachable by SSH key, password free sudo for that user on the target.
 #
+# shellcheck disable=SC2029  # commands are meant to expand here and run there
+#
 # Satellite side (QNX): cspd, a supervisor, and three subsystem processes.
 # Ground side (this Linux host): gs, built on upstream libcsp without changes.
 set -uo pipefail
@@ -78,7 +80,7 @@ ground watch 1 | head -6
 
 step "8. How fast can a crashed subsystem be back? Supervisor restart delay set to 0"
 quiet "slay -f satsup > /dev/null 2>&1; sleep 0.5; slay -f subsystem > /dev/null 2>&1; (./satsup -d 0 . > satsup0.log 2>&1 &); sleep 1.5"
-for i in 1 2 3 4 5; do ground recover payload; sleep 0.5; done
+for _ in 1 2 3 4 5; do ground recover payload; sleep 0.5; done
 
 step "9. State at the end"
 sat "cat /dev/csp/nodes"
