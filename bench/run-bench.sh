@@ -18,6 +18,7 @@
 # 5.  the measured node itself flooded with low priority frames
 #
 # PARTS="4 5" ./run-bench.sh ... runs only those parts.
+# PARTS=demo ./run-bench.sh     is a half minute version of part 2.
 
 cd "$(dirname "$0")" || exit 2
 N=${1:-100000}
@@ -102,6 +103,19 @@ for t in bus zmq udp; do
 done
 pair zmq "zmq busy, proxy at 30" 30 "$SHORT" 64 30
 quiet
+HOG=""
+echo
+fi
+
+if want demo; then
+# The heart of part 2 in under half a minute, for showing to people.
+PIN="-C 0"
+echo "== one CPU, busy at priority 20, both nodes at priority 30"
+HOG=1
+for t in bus zmq udp; do
+	pair $t "$t busy" 30 2000 64
+	quiet
+done
 HOG=""
 echo
 fi
