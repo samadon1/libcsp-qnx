@@ -60,15 +60,10 @@ cd ~/qnx800/images/qemu && ./unpack_qemu_image.sh && cd qemu
 mkqnximage --run
 ```
 
-`mkqnximage --run` opens a graphical window. On a machine with no display, run QEMU directly on the unpacked image (the bridge `br0` is created by `mkqnximage` on first use):
+`mkqnximage --run` opens a graphical window. On a machine with no display, let it set up the network bridge once, then start the same image without a window:
 
 ```sh
-qemu-system-x86_64 -smp 4 --enable-kvm --cpu host -m 4G \
-  -drive file=output/disk-qemu.vmdk,if=ide,id=drv0 \
-  -netdev bridge,br=br0,id=net0 -device virtio-net-pci,netdev=net0 \
-  -kernel output/ifs.bin -serial file:output/qemu.out \
-  -object rng-random,filename=/dev/urandom,id=rng0 -device virtio-rng-pci,rng=rng0 \
-  -display none -vga none -monitor none
+scripts/qemu-headless.sh
 ```
 
 Then, with your SSH key installed for `qnxuser` on the target:

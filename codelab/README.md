@@ -13,7 +13,7 @@ Step 3 has a bug that almost everyone writes the first time. You will see it hap
 
 **Time:** 30 to 45 minutes. **Level:** you can read C and have used `open`, `read` and `write`.
 
-Every command and every output below was run on QNX 8.0.0 x86_64 (the QNX Everywhere quick start image under QEMU). The finished code for each step is in this folder: `step1.c`, `step2.c`, `step3.c`, `mbus.c`.
+The output shown below comes from running these programs on QNX 8.0.0 x86_64 (the QNX Everywhere quick start image under QEMU). The finished code for each step is in this folder: `step1.c`, `step2.c`, `step3.c`, `mbus.c`.
 
 ## Before you start
 
