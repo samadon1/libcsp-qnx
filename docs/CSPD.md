@@ -139,11 +139,11 @@ For other requests it is worse than failing, because the false answer is believe
 
 | Where | Answers from node 18 | Told 12345 by node 23 | Nothing |
 |---|---|---|---|
-| libcsp's ZeroMQ hub | 0 | 200 | 0 |
-| `cspd` with its defaults | 1 | 199 | 0 |
+| libcsp's ZeroMQ hub | 3 | 197 | 0 |
+| `cspd` with its defaults | 0 | 200 | 0 |
 | `cspd -S 16` | 200 | 0 | 0 |
 
-It is a race, and the forger wins it by sending more often than the real answer takes to come back: a round of eight frames every two milliseconds or so on the hub, faster behind `cspd` where answers come back sooner. Other runs gave 196 to 200 false answers. When I let the forger go at full speed on the hub, some runs ended with no answers of any kind reaching node 17, which is the hub being overloaded and not this weakness, so the script paces it.
+It is a race, and the forger wins it by sending more often than the real answer takes to come back: a round of eight frames every two milliseconds or so on the hub, faster behind `cspd` where answers come back sooner. Other runs gave 196 to 200 false answers in the first two rows, and always 200 true ones in the third. When I let the forger go at full speed on the hub, some runs ended with no answers of any kind reaching node 17, which is the hub being overloaded and not this weakness, so the script paces it.
 
 libcsp could compare the sender's address too, but on a shared hub an address is whatever the sender writes in the header, so that would only move the problem. The router is the one place that knows who sent a frame. With `-S 16`, `cspd` treats ports above 16 as reply ports (16 is libcsp's default for the highest port a node can bind). When a node sends from one of its reply ports, `cspd` notes whom it asked and on which ports. A frame to a reply port is delivered only if it comes from the node that was asked, from the port that was asked, and goes to the port the request came from. Everything else is refused with `EACCES`, counted, and logged with the sender's name. In the stress test a node under this attack completes 7 to 13 pings of 200 without `-S` and 200 of 200 with it.
 

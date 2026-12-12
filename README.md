@@ -40,7 +40,7 @@ Tested on QNX 8.0.0 x86_64 (the QNX Everywhere quick start image under QEMU with
 | Round trip between two processes, one CPU: `cspd`, UDP loopback, ZeroMQ hub | median 21 / 195 / 1,522 microseconds | `results/qnx-x86_64/bench/bench.log` |
 | The same with the CPU kept busy by lower priority work | `cspd` unchanged (20.8), UDP 357, ZeroMQ hub delivers nothing until its broker is raised by hand, then 3,918 | `results/qnx-x86_64/bench/bench.log` |
 | One stock "read memory" request sent to a stock libcsp node on the ZeroMQ hub, and to the same node behind `cspd` with one rule | on the hub the node crashes; behind `cspd` it keeps running and the attempt is logged | `results/qnx-x86_64/trustcheck.log` |
-| One node asks another for its free memory 200 times while a third sends answers of its own | on the hub 200 false answers believed and 0 true ones; behind `cspd -S 16` 200 true answers and 0 false | `results/qnx-x86_64/trustcheck.log` |
+| One node asks another for its free memory 200 times while a third sends answers of its own | on the hub 197 false answers believed and 3 true ones; behind `cspd -S 16` 200 true answers and 0 false | `results/qnx-x86_64/trustcheck.log` |
 | Linux ground station to processes behind `cspd` | every ping answered for the router and both nodes | `results/qnx-x86_64/cspd-ground.log` |
 | Demo: three subsystem processes, supervisor, Linux ground station, five faults | ran to the end, transcript saved | `results/qnx-x86_64/demo.log` |
 

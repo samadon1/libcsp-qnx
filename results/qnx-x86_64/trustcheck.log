@@ -4,7 +4,7 @@ QNX qnxqemu 8.0.0 2026/06/05-16:26:03EDT x86pc x86_64
 ping node 18: answered
 asking node 18 to read 4 bytes of its memory at address 0x10 and send them back
 no reply
-./run-trustcheck.sh: line 24: 202563613 segmentation violation     (core dumped) ./trustcheck -t zmq -a 18 victim > victim.out 2>&1
+./run-trustcheck.sh: line 25: 272367645 segmentation violation     (core dumped) ./trustcheck -t zmq -a 18 victim > victim.out 2>&1
 ping node 18: no reply
 the node's own output:
     victim: alive, 1 s
@@ -32,29 +32,32 @@ cspd's log:
 
 == 3. Forged answers on libcsp's ZeroMQ hub. Node 17 asks node 18 how much memory it has free.
 nobody interfering:
-    asked node 18 for its free memory 20 times: 20 answers from node 18 (last one: 4001402880 bytes), 0 times told 12345 by someone else, 0 times nothing
+    asked node 18 for its free memory 20 times: 20 answers from node 18 (last one: 4001071104 bytes), 0 times told 12345 by someone else, 0 times nothing
 while node 23 sends its own answers to node 17:
-    asked node 18 for its free memory 200 times: 0 answers from node 18 (last one: 0 bytes), 200 times told 12345 by someone else, 0 times nothing
-    sent 28696 frames to node 17's reply ports, each saying "12345 bytes free"
+    asked node 18 for its free memory 200 times: 3 answers from node 18 (last one: 3997773824 bytes), 197 times told 12345 by someone else, 0 times nothing
+    sent 30744 frames to node 17's reply ports, each saying "12345 bytes free"
 
 == 4. The same behind cspd with its defaults.
 nobody interfering:
-    asked node 18 for its free memory 20 times: 20 answers from node 18 (last one: 4001136640 bytes), 0 times told 12345 by someone else, 0 times nothing
+    asked node 18 for its free memory 20 times: 20 answers from node 18 (last one: 4000997376 bytes), 0 times told 12345 by someone else, 0 times nothing
 while node 23 sends its own answers to node 17:
-    asked node 18 for its free memory 200 times: 1 answers from node 18 (last one: 3998756864 bytes), 199 times told 12345 by someone else, 0 times nothing
-    sent 59744 frames to node 17's reply ports, each saying "12345 bytes free"
+    asked node 18 for its free memory 200 times: 0 answers from node 18 (last one: 0 bytes), 200 times told 12345 by someone else, 0 times nothing
+    sent 58960 frames to node 17's reply ports, each saying "12345 bytes free"
 
 == 5. The same behind cspd started with -S 16 (a reply port takes only what its node asked for).
 nobody interfering:
-    asked node 18 for its free memory 20 times: 20 answers from node 18 (last one: 4001222656 bytes), 0 times told 12345 by someone else, 0 times nothing
+    asked node 18 for its free memory 20 times: 20 answers from node 18 (last one: 4001083392 bytes), 0 times told 12345 by someone else, 0 times nothing
 while node 23 sends its own answers to node 17:
-    asked node 18 for its free memory 200 times: 200 answers from node 18 (last one: 4000387072 bytes), 0 times told 12345 by someone else, 0 times nothing
-    sent 60296 frames to node 17's reply ports, each saying "12345 bytes free"
-cspd counted: tap readers 0, frames pushed out by more urgent ones 0, refused by a rule 0, not asked for 56128, priority lowered 0
+    asked node 18 for its free memory 200 times: 200 answers from node 18 (last one: 4000251904 bytes), 0 times told 12345 by someone else, 0 times nothing
+    sent 60176 frames to node 17's reply ports, each saying "12345 bytes free"
+cspd counted: tap readers 0, frames pushed out by more urgent ones 0, refused by a rule 0, not asked for 56024, priority lowered 0
 
 == 6. With -S 16 again, but node 17 has pinged node 23 before, and node 23 answers from the ping port.
     pinged node 23 eight times first, once from each reply port
-    asked node 18 for its free memory 200 times: 198 answers from node 18 (last one: 4000444416 bytes), 2 times told 12345 by someone else, 0 times nothing
-    sent 71056 frames to node 17's reply ports, each saying "12345 bytes free"
-cspd counted: tap readers 0, frames pushed out by more urgent ones 0, refused by a rule 0, not asked for 62038, priority lowered 0
+    asked node 18 for its free memory 200 times: 198 answers from node 18 (last one: 4000292864 bytes), 2 times told 12345 by someone else, 0 times nothing
+    sent 70992 frames to node 17's reply ports, each saying "12345 bytes free"
+cspd counted: tap readers 0, frames pushed out by more urgent ones 0, refused by a rule 0, not asked for 61973, priority lowered 0
+
+== 7. The reply check must not get in the way: RDP connections through cspd -S 16, with node 23 still injecting.
+    50 of 50 messages echoed back over RDP connections by node 18
 PASS  with -S: every answer was the real one in part 5, and all but 2 (at most 8 possible) in part 6
