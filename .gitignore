@@ -1,0 +1,6 @@
+build/
+upstream/
+*.o
+*.a
+*.so*
+.DS_Store
