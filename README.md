@@ -20,6 +20,9 @@ Tested on QNX 8.0.0 x86_64 (the QNX Everywhere quick start image under QEMU with
 | QNX client to Linux server, UDP | 35 of 35 pings, 35 packets | `results/qnx-x86_64/interop/udp-*` |
 | Linux client to QNX server, ZeroMQ | 32 of 32 pings, 32 packets | `results/qnx-x86_64/interop/zmq-*` |
 
+| `cspd` router: 25 checks on the target | 25 passed, 0 failed | `results/qnx-x86_64/cspd-test.log` |
+| Linux ground station to processes behind `cspd` | every ping answered for the router and both nodes | `results/qnx-x86_64/cspd-ground.log` |
+
 The Linux side of every interop test is upstream libcsp, unmodified.
 
 Enabled on QNX: the core stack (routing, RDP, SFP, CMP, HMAC, CRC32, promiscuous mode), the loopback, UDP, KISS, ZeroMQ, CAN framing and Ethernet framing interfaces, the serial (KISS) driver, and YAML configuration.
@@ -29,7 +32,8 @@ Known limits:
 - **aarch64le builds but has not been run.** There is no ARM QNX target in this setup. The library, unit tests and examples compile and link for it.
 - **No CAN or raw Ethernet driver.** Upstream's drivers for those are Linux only (SocketCAN, `AF_PACKET`). The protocol layers above them are built, so a QNX driver only has to supply frames.
 - **The serial driver compiles but was not exercised.** The emulator had no second serial port wired up.
-- `cspd` and the demo described under Layout do not exist yet.
+- **`cspd` was not run under a loaded security policy.** It registers through `secpol_resmgr_attach()`, but the quick start image loads no policy, so that path behaved like a plain attach.
+- The demo described under Layout does not exist yet.
 
 ## Build
 
@@ -42,7 +46,7 @@ git clone https://github.com/samadon1/libcsp-qnx && cd libcsp-qnx
 ./build.sh x86_64 aarch64le   # both
 ```
 
-`build.sh` fetches upstream at the pinned commit, applies `patches/`, adds the sources in `qnx/arch`, builds check, libyaml and libzmq for QNX into `build/stage`, and builds libcsp. A first run takes about a minute on eight cores. Output is in `build/qnx-<arch>/`: `libcsp.a`, `unittests/csp_tests`, `examples/` and `samples/`.
+`build.sh` fetches upstream at the pinned commit, applies `patches/`, adds the sources in `qnx/arch`, builds check, libyaml and libzmq for QNX into `build/stage`, and builds libcsp. A first run takes about a minute on eight cores. Output is in `build/qnx-<arch>/` (`libcsp.a`, `unittests/csp_tests`, `examples/`, `samples/`) and `build/cspd-<arch>/` (`cspd`, `cspnode`, `busprobe`, `libcsp_qnxbus.a`).
 
 `CSP_NO_DEPS=1 ./build.sh` skips the three dependencies and builds the core library and examples only.
 
@@ -81,6 +85,50 @@ To talk to a Linux machine, build upstream libcsp on Linux as usual and run, for
 ./csp_server -u <linux-ip> -a 1            ./csp_client -u <qnx-ip> -a 2 -C 1
 ```
 
+## cspd: the CSP bus as a QNX resource manager
+
+On Linux, libcsp is usually one process, or several processes glued together with a ZeroMQ proxy. `cspd` is the QNX way to do it. It is a resource manager that owns the bus, and every subsystem is a separate process that reaches the bus through it:
+
+```
+/dev/csp/bus     open it, claim an address, then read() and write() CSP frames
+/dev/csp/nodes   who is attached: address, name, pid, counters
+/dev/csp/stats   interface and router counters
+```
+
+A node uses the normal libcsp API. One call replaces the usual interface setup:
+
+```c
+csp_init();
+csp_qnxbus_open_and_add_interface(NULL, 17, "power", NULL);
+```
+
+What the QNX design gives that a socket proxy does not:
+
+- **A process cannot pretend to be another node.** The kernel tells `cspd` which connection each message came from, so a frame whose source address is not the sender's own is refused with `EPERM` and logged.
+- **A dead process leaves the bus at once.** However a process dies, the kernel closes its connection, `cspd` gets the close, and the address is free again. No timeouts, no heartbeats.
+- **Addresses cannot clash.** A second claim on an address in use gets `EADDRINUSE`.
+- **The router does not run as root.** It needs root only to register `/dev/csp`, then drops to an ordinary user (`-U uid:gid`).
+- **Nodes survive a router restart.** They notice the bus is gone and rejoin with the same address when it is back.
+- **State is visible with `cat` and `slog2info`.** No extra tooling.
+
+Frames between local nodes are switched inside `cspd`. Anything else goes to libcsp's own router inside `cspd`, which owns the links that leave the machine, so a ground station running stock libcsp on Linux can reach every process.
+
+Try it on a target (as a user with `sudo`):
+
+```sh
+sudo ./cspd -U $(id -u):$(id -g) -u <ground-station-ip> &
+./cspnode -a 17 -n power &
+./cspnode -a 18 -n payload &
+cat /dev/csp/nodes
+./cspnode -a 19 -p 17            # ping node 17 from a third process
+```
+
+`scripts/test-cspd.sh qnxuser@<target-ip> x86_64 <linux-libcsp-build>` runs all 25 checks, including killing a node with `kill -9` and restarting the router under live nodes.
+
+Measured on the QEMU/KVM guest: a ping from one process to another through `cspd` and back takes 203 microseconds on average over 1000 round trips (minimum 25, maximum 769). That is four message passes and two trips through each node's CSP stack. An emulator says little about real hardware timing, so treat it as a sanity figure only.
+
+`docs/CSPD.md` describes the design.
+
 ## How this uses QNX
 
 | QNX specific piece | Where |
@@ -91,6 +139,11 @@ To talk to a Linux machine, build upstream libcsp on Linux as usual and run, for
 | Numeric baud rates through QNX `termios` | `patches/0003-*` |
 | Sockets from `libsocket`, `pthread_timedjoin()` | `patches/0002-*`, `patches/0004-*` |
 | Dependencies built from the `qnx-ports` recipes | `scripts/build-deps.sh` |
+| Resource manager framework: `dispatch_*`, `iofunc_*`, custom OCB allocation, `devctl` commands | `cspd/src/cspd.c` |
+| Message passing: blocked `read()` answered later with `MsgReply()`, unblock pulses, `resmgr_msgget()` | `cspd/src/cspd.c` |
+| Sender identity from the kernel (`ctp->info.pid`) for address ownership | `cspd/src/cspd.c` |
+| `secpol_resmgr_attach()` so a security policy can own the mount points | `cspd/src/cspd.c` |
+| `slog2` system logging | `cspd/src/cspd.c` |
 
 `docs/PORTING.md` explains each change and why it was needed.
 
@@ -103,10 +156,11 @@ This repository holds only the porting work. Upstream libcsp is fetched at the c
 | `build.sh` | One command build |
 | `patches/` | Portability fixes applied to upstream |
 | `qnx/` | QNX specific sources and toolchain files |
-| `scripts/` | Dependency build and on target test runner |
+| `scripts/` | Dependency build and on target test runners |
 | `docs/` | Porting notes |
 | `results/` | Test logs captured on the target, and the Linux baseline |
-| `cspd/`, `demo/` | Planned: a CSP router as a QNX resource manager, and a small bus demo |
+| `cspd/` | The CSP router as a QNX resource manager, its client interface, test tools |
+| `demo/` | Planned: a small bus demo |
 
 ## Upstream
 

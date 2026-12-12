@@ -1,0 +1,51 @@
+QNX qnxqemu 8.0.0 2026/06/05-16:26:03EDT x86pc x86_64
+
+== start
+PASS  cspd registers /dev/csp/bus
+PASS  cspd gave up root after registering
+PASS  /dev/csp/nodes and /dev/csp/stats exist
+PASS  /dev/csp/stats lists the bus and the ground link
+== nodes
+PASS  node 17 attached
+PASS  node 18 attached
+PASS  node to node ping through cspd (19 to 17)
+PASS  node pings cspd itself (19 to 16)
+PASS  200 byte payload
+== what cspd refuses
+PASS  second process cannot take address 17
+PASS  address outside the bus subnet is refused
+PASS  the router's own address is refused
+PASS  write before attaching is refused
+PASS  node 20 cannot send a frame that claims to come from node 17
+PASS  the refusal is logged
+== a node dies
+PASS  address 18 released after kill -9
+PASS  cspd logged the detach
+PASS  pings to the dead node go unanswered
+PASS  the rest of the bus still answers
+PASS  restarted node rejoins with the same address
+== cspd restarts
+PASS  /dev/csp is gone while cspd is down
+PASS  node 17 rejoined on its own
+PASS  node 18 rejoined on its own
+PASS  traffic flows again
+== system log
+PASS  events are in the QNX system log (slog2info)
+== round trip time, node to node through cspd (1000 pings)
+round trip min 25 us, mean 203 us, max 769 us (32 byte payload)
+1000 of 1000 pings answered
+
+== /dev/csp/nodes
+ADDR  NAME            PID      UP(s)   FROM      TO        QUEUED  DROP    SPOOF
+18    payload         14721055 2       0         0         0       0       0
+17    power           14327837 2       1020      1020      0       0       0
+== /dev/csp/stats
+router address 16/10, CSP version 2, up 2 s
+attached 4, detached 2, switched 2040, no such node 0, free buffers 14
+
+IFACE    ADDR      TX        RX        TXERR    RXERR    DROP    TXBYTES    RXBYTES
+LOOP     0/14      0         0         0        0        0       0          0
+BUS      16/10     0         0         0        0        0       0          0
+UDP      2/10      0         0         0        0        0       0          0
+
+25 passed, 0 failed

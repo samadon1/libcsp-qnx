@@ -1,0 +1,20 @@
+Ground station: upstream libcsp csp_client on Linux 7.0.0-1021-gcp, unmodified, over UDP
+Target: QNX qnxqemu 8.0.0 2026/06/05-16:26:03EDT x86pc x86_64
+
+$ csp_client -u <target> -a 1 -C 16 -T 4      (16 is cspd, 17 and 18 are processes behind it)
+Client successfully pinged the server 22 times
+
+$ csp_client -u <target> -a 1 -C 17 -T 4      (16 is cspd, 17 and 18 are processes behind it)
+Client successfully pinged the server 25 times
+
+$ csp_client -u <target> -a 1 -C 18 -T 4      (16 is cspd, 17 and 18 are processes behind it)
+Client successfully pinged the server 25 times
+
+$ cat /dev/csp/stats      (on the target, after)
+router address 16/10, CSP version 2, up 17 s
+attached 4, detached 2, switched 2040, no such node 0, free buffers 14
+
+IFACE    ADDR      TX        RX        TXERR    RXERR    DROP    TXBYTES    RXBYTES
+LOOP     0/14      0         0         0        0        0       0          0
+BUS      16/10     150       50        0        0        0       6100       5000
+UDP      2/10      72        216       0        0        0       7200       8784

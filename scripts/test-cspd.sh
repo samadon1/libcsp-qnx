@@ -1,0 +1,44 @@
+#!/bin/bash
+# Tests cspd on a running QNX 8.0 target, then tests the ground link from this
+# Linux host if an upstream libcsp build for Linux is given.
+#
+#   scripts/test-cspd.sh <user@target> [arch] [linux-libcsp-build-dir]
+#
+# The target user needs key based SSH and password free sudo (the QNX
+# Everywhere quick start image gives qnxuser both). cspd is left stopped.
+set -uo pipefail
+
+T=${1:?usage: test-cspd.sh <user@target> [arch] [linux-libcsp-build-dir]}
+A=${2:-x86_64}
+LINUX=${3:-}
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+B=$ROOT/build/cspd-$A
+OUT=$ROOT/results/qnx-$A
+TARGET_IP=$(ssh -G "$T" | awk '$1 == "hostname" { print $2 }')
+mkdir -p "$OUT"
+
+ssh "$T" 'mkdir -p csp-bus'
+scp -q "$B/cspd" "$B/cspnode" "$B/busprobe" "$ROOT/cspd/test/target-test.sh" "$T":csp-bus/
+
+HOST_IP=$(ssh "$T" 'echo $SSH_CLIENT' | cut -d' ' -f1)
+ssh "$T" "cd csp-bus && ./target-test.sh $HOST_IP" | tee "$OUT/cspd-test.log"
+status=${PIPESTATUS[0]}
+
+if [ -n "$LINUX" ]; then
+	{
+		echo "Ground station: upstream libcsp csp_client on $(uname -sr), unmodified, over UDP"
+		echo "Target: $(ssh "$T" uname -a)"
+		for dst in 16 17 18; do
+			echo
+			echo "\$ csp_client -u <target> -a 1 -C $dst -T 4      (16 is cspd, 17 and 18 are processes behind it)"
+			timeout 10 "$LINUX/examples/csp_client" -u "$TARGET_IP" -a 1 -C "$dst" -T 4 2>&1 | grep -E "successfully|failed|rror"
+			[ "${PIPESTATUS[0]}" -eq 0 ] || status=1
+		done
+		echo
+		echo "\$ cat /dev/csp/stats      (on the target, after)"
+		ssh "$T" cat /dev/csp/stats
+	} | tee "$OUT/cspd-ground.log"
+fi
+
+ssh "$T" 'slay -f cspnode cspd > /dev/null 2>&1'
+exit "$status"

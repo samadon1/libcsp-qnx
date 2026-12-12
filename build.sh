@@ -6,7 +6,7 @@
 #
 # Steps: fetch upstream libcsp at the commit pinned in UPSTREAM, apply
 # patches/, add the QNX sources from qnx/arch, build the dependencies, then
-# build the library, unit tests, examples and samples with qcc.
+# build the library, unit tests, examples and samples with qcc, then cspd.
 # Set CSP_NO_DEPS=1 to skip the dependencies (no unit tests, ZeroMQ or YAML).
 set -euo pipefail
 
@@ -41,5 +41,13 @@ for A in "${ARCHS[@]}"; do
 		-DCMAKE_TOOLCHAIN_FILE="$ROOT/qnx/cmake/qnx-$A.cmake" \
 		-DCSP_BUILD_SAMPLES=ON > "$ROOT/build/cmake-$A.log"
 	ninja -C "$ROOT/build/qnx-$A"
+
+	# cspd links libcsp statically and without the optional dependencies,
+	# so the binaries need nothing on the target beyond the base system.
+	echo "== cspd for QNX $A"
+	env -u QNX_STAGE cmake -S "$ROOT/cspd" -B "$ROOT/build/cspd-$A" -G Ninja \
+		-DCMAKE_TOOLCHAIN_FILE="$ROOT/qnx/cmake/qnx-$A.cmake" \
+		-DCSP_SOURCE_DIR="$UP" > "$ROOT/build/cmake-cspd-$A.log"
+	ninja -C "$ROOT/build/cspd-$A"
 done
-echo "Done. Binaries are in build/qnx-<arch>/"
+echo "Done. libcsp is in build/qnx-<arch>/, cspd in build/cspd-<arch>/"

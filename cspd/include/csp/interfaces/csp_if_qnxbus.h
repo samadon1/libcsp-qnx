@@ -1,0 +1,64 @@
+/*
+ * CSP over QNX message passing.
+ *
+ * cspd is a resource manager that owns the node's CSP bus. A process joins
+ * the bus by opening /dev/csp/bus and claiming an address. From then on:
+ *
+ *   write(fd, frame, len)   sends one CSP frame to the bus
+ *   read(fd, buf, size)     blocks until one CSP frame arrives for this node
+ *
+ * Both are single QNX messages (MsgSend) to cspd. Frames use the normal CSP
+ * wire format, header included.
+ */
+#pragma once
+
+#include <csp/csp.h>
+#include <csp/csp_interface.h>
+#include <devctl.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#define CSP_QNXBUS_DEFAULT_PATH "/dev/csp/bus"
+#define CSP_QNXBUS_NAME_MAX     16
+
+/** Sent with DCMD_CSP_ATTACH to claim an address on the bus. */
+typedef struct {
+	uint16_t addr;                       /**< Address this process wants */
+	uint16_t reserved;
+	char name[CSP_QNXBUS_NAME_MAX];      /**< Shown in /dev/csp/nodes */
+} csp_qnxbus_attach_t;
+
+/** Returned by DCMD_CSP_INFO. */
+typedef struct {
+	uint16_t router_addr;                /**< Address of cspd itself */
+	uint16_t netmask;                    /**< Network bits of the bus subnet */
+	uint16_t mtu;                        /**< Largest frame accepted, in bytes */
+	uint8_t version;                     /**< CSP header version (1 or 2) */
+	uint8_t reserved;
+} csp_qnxbus_info_t;
+
+#define DCMD_CSP_ATTACH __DIOT(_DCMD_MISC, 0x40, csp_qnxbus_attach_t)
+#define DCMD_CSP_INFO   __DIOF(_DCMD_MISC, 0x41, csp_qnxbus_info_t)
+
+/**
+ * Join the bus served by cspd and register it as a libcsp interface.
+ *
+ * The interface becomes the default route. If cspd goes away the interface
+ * keeps trying to rejoin with the same address.
+ *
+ * @param path      bus device, NULL for #CSP_QNXBUS_DEFAULT_PATH
+ * @param addr      CSP address to claim
+ * @param node_name short name shown in /dev/csp/nodes
+ * @param iface     set to the new interface, may be NULL
+ * @return #CSP_ERR_NONE, #CSP_ERR_DRIVER if the bus cannot be opened,
+ *         #CSP_ERR_USED if the address is taken, #CSP_ERR_INVAL if cspd
+ *         refuses the address.
+ */
+int csp_qnxbus_open_and_add_interface(const char * path, uint16_t addr, const char * node_name, csp_iface_t ** iface);
+
+#ifdef __cplusplus
+}
+#endif
