@@ -110,6 +110,9 @@ grep -q "200 answers from node 18" part5.out || { echo "FAIL  part 5: a false an
 # instant after node 17 opens a new request there and before that request
 # reaches cspd, which is when cspd learns the port has a new use.
 false6=$(sed -n 's/.* \([0-9]*\) times told .*/\1/p' part6.out)
-[ -n "$false6" ] && [ "$false6" -le 8 ] || { echo "FAIL  part 6: a node asked earlier could still answer for another ($false6 times)"; status=1; }
+if [ -z "$false6" ] || [ "$false6" -gt 8 ]; then
+	echo "FAIL  part 6: a node asked earlier could still answer for another ($false6 times)"
+	status=1
+fi
 [ $status = 0 ] && echo "PASS  with -S: every answer was the real one in part 5, and all but $false6 (at most 8 possible) in part 6"
 exit $status
