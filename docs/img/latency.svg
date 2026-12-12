@@ -1,52 +1,56 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 430" width="1200" height="430" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 412" width="1200" height="412" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
 <defs><marker id="aink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M1 1.5L9 5L1 8.5z" fill="#16191d"/></marker><marker id="ablue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M1 1.5L9 5L1 8.5z" fill="#0b5fd3"/></marker><marker id="ared" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M1 1.5L9 5L1 8.5z" fill="#c62828"/></marker><marker id="agrey" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M1 1.5L9 5L1 8.5z" fill="#8c959f"/></marker><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#fff"/><line x1="0" y1="0" x2="0" y2="6" stroke="#8c959f" stroke-width="1.2"/></pattern></defs>
-<rect x=".5" y=".5" width="1199" height="429" rx="6" fill="#fff" stroke="#d0d7de"/>
+<rect x=".5" y=".5" width="1199" height="411" rx="6" fill="#fff" stroke="#d0d7de"/>
 <text x="32" y="38" font-size="17" fill="#16191d" font-weight="650" text-anchor="start">Round trip between two processes</text>
 <text x="32" y="60" font-size="13" fill="#57606a" font-weight="400" text-anchor="start">Median, microseconds, log scale. 64 byte payload, one emulated CPU, the same libcsp and the same test program on every row.</text>
-<line x1="330.0" y1="114" x2="330.0" y2="342" stroke="#d0d7de"/>
-<text x="330.0" y="360" font-size="11.5" fill="#57606a" font-weight="400" text-anchor="middle">10</text>
-<line x1="556.7" y1="114" x2="556.7" y2="342" stroke="#d0d7de"/>
-<text x="556.6666666666666" y="360" font-size="11.5" fill="#57606a" font-weight="400" text-anchor="middle">100</text>
-<line x1="783.3" y1="114" x2="783.3" y2="342" stroke="#d0d7de"/>
-<text x="783.3333333333333" y="360" font-size="11.5" fill="#57606a" font-weight="400" text-anchor="middle">1,000</text>
-<line x1="1010.0" y1="114" x2="1010.0" y2="342" stroke="#d0d7de"/>
-<text x="1010.0" y="360" font-size="11.5" fill="#57606a" font-weight="400" text-anchor="middle">10,000</text>
-<line x1="398.2" y1="114" x2="398.2" y2="342" stroke="#eaeef2"/>
-<line x1="488.4" y1="114" x2="488.4" y2="342" stroke="#eaeef2"/>
-<line x1="624.9" y1="114" x2="624.9" y2="342" stroke="#eaeef2"/>
-<line x1="715.1" y1="114" x2="715.1" y2="342" stroke="#eaeef2"/>
-<line x1="851.6" y1="114" x2="851.6" y2="342" stroke="#eaeef2"/>
-<line x1="941.8" y1="114" x2="941.8" y2="342" stroke="#eaeef2"/>
-<text x="1040" y="360" font-size="11.5" fill="#57606a" font-weight="400" text-anchor="start">µs</text>
-<text x="32" y="143" font-size="13.5" fill="#16191d" font-weight="650" text-anchor="start">cspd</text>
-<text x="32" y="160" font-size="11.5" fill="#57606a" font-weight="400" text-anchor="start">QNX messages</text>
-<circle cx="402.1" cy="142" r="6" fill="#0b5fd3"/>
-<circle cx="403.0" cy="142" r="5.3" fill="#fff" stroke="#0b5fd3" stroke-width="1.8"/>
-<text x="417.03637347302174" y="146" font-size="12" fill="#16191d" font-weight="600" text-anchor="start">21 quiet, 20.8 busy</text>
-<text x="32" y="199" font-size="13.5" fill="#16191d" font-weight="650" text-anchor="start">UDP loopback</text>
-<text x="32" y="216" font-size="11.5" fill="#57606a" font-weight="400" text-anchor="start">libcsp's UDP interface</text>
-<line x1="622.4" y1="198" x2="681.9" y2="198" stroke="#16191d" stroke-width="1.4"/>
-<circle cx="681.9" cy="198" r="6" fill="#16191d"/>
-<circle cx="622.4" cy="198" r="5.3" fill="#fff" stroke="#16191d" stroke-width="1.8"/>
-<text x="622.4078452421707" y="186" font-size="12" fill="#16191d" font-weight="600" text-anchor="middle">195</text>
-<text x="681.9381289854305" y="186" font-size="12" fill="#16191d" font-weight="600" text-anchor="middle">357</text>
-<text x="32" y="255" font-size="13.5" fill="#16191d" font-weight="650" text-anchor="start">ZeroMQ hub, tuned</text>
-<text x="32" y="272" font-size="11.5" fill="#57606a" font-weight="400" text-anchor="start">local sockets, broker raised by hand</text>
-<line x1="748.5" y1="254" x2="910.5" y2="254" stroke="#16191d" stroke-width="1.4"/>
-<circle cx="910.5" cy="254" r="6" fill="#16191d"/>
-<circle cx="748.5" cy="254" r="5.3" fill="#fff" stroke="#16191d" stroke-width="1.8"/>
-<text x="748.5030787494225" y="242" font-size="12" fill="#16191d" font-weight="600" text-anchor="middle">702</text>
-<text x="910.462210804892" y="242" font-size="12" fill="#16191d" font-weight="600" text-anchor="middle">3,638</text>
-<text x="32" y="311" font-size="13.5" fill="#16191d" font-weight="650" text-anchor="start">ZeroMQ hub</text>
-<text x="32" y="328" font-size="11.5" fill="#57606a" font-weight="400" text-anchor="start">libcsp's stock proxy, default settings</text>
-<line x1="824.7" y1="310" x2="1010" y2="310" stroke="#c62828" stroke-width="1.4" stroke-dasharray="4 4"/>
-<circle cx="1010" cy="310" r="8" fill="#c62828"/><path d="M1006.8 306.8L1013.2 313.2M1013.2 306.8L1006.8 313.2" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>
-<text x="1026" y="314" font-size="12" fill="#c62828" font-weight="650" text-anchor="start">nothing delivered</text>
-<circle cx="824.7" cy="310" r="5.3" fill="#fff" stroke="#16191d" stroke-width="1.8"/>
-<text x="824.6806545518323" y="298" font-size="12" fill="#16191d" font-weight="600" text-anchor="middle">1,522</text>
-<circle cx="38" cy="392" r="5.3" fill="#fff" stroke="#16191d" stroke-width="1.8"/>
-<text x="52" y="396" font-size="12" fill="#16191d" font-weight="400" text-anchor="start">quiet machine</text>
-<circle cx="160" cy="392" r="6" fill="#16191d"/>
-<text x="174" y="396" font-size="12" fill="#16191d" font-weight="400" text-anchor="start">CPU kept busy by lower priority work</text>
-<text x="1168" y="396" font-size="11.5" fill="#57606a" font-weight="400" text-anchor="end">QNX 8.0 quick start image under QEMU. Log: results/qnx-x86_64/bench/bench.log</text>
+<line x1="330.0" y1="98" x2="330.0" y2="326" stroke="#d0d7de"/>
+<text x="330.0" y="344" font-size="11.5" fill="#57606a" font-weight="400" text-anchor="middle">10</text>
+<line x1="556.7" y1="98" x2="556.7" y2="326" stroke="#d0d7de"/>
+<text x="556.6666666666666" y="344" font-size="11.5" fill="#57606a" font-weight="400" text-anchor="middle">100</text>
+<line x1="783.3" y1="98" x2="783.3" y2="326" stroke="#d0d7de"/>
+<text x="783.3333333333333" y="344" font-size="11.5" fill="#57606a" font-weight="400" text-anchor="middle">1,000</text>
+<line x1="1010.0" y1="98" x2="1010.0" y2="326" stroke="#d0d7de"/>
+<text x="1010.0" y="344" font-size="11.5" fill="#57606a" font-weight="400" text-anchor="middle">10,000</text>
+<line x1="398.2" y1="98" x2="398.2" y2="326" stroke="#eaeef2"/>
+<line x1="488.4" y1="98" x2="488.4" y2="326" stroke="#eaeef2"/>
+<line x1="624.9" y1="98" x2="624.9" y2="326" stroke="#eaeef2"/>
+<line x1="715.1" y1="98" x2="715.1" y2="326" stroke="#eaeef2"/>
+<line x1="851.6" y1="98" x2="851.6" y2="326" stroke="#eaeef2"/>
+<line x1="941.8" y1="98" x2="941.8" y2="326" stroke="#eaeef2"/>
+<text x="1044" y="344" font-size="11.5" fill="#57606a" font-weight="400" text-anchor="start">µs</text>
+<text x="32" y="127" font-size="13.5" fill="#16191d" font-weight="650" text-anchor="start">cspd</text>
+<text x="32" y="144" font-size="11.5" fill="#57606a" font-weight="400" text-anchor="start">QNX messages</text>
+<circle cx="402.1" cy="126" r="6" fill="#0b5fd3"/>
+<circle cx="403.0" cy="126" r="5.3" fill="#fff" stroke="#0b5fd3" stroke-width="1.8"/>
+<circle cx="403.0" cy="126" r="2.6" fill="#0b5fd3"/>
+<text x="417.03637347302174" y="130" font-size="12" fill="#16191d" font-weight="600" text-anchor="start">21 quiet, 20.8 busy</text>
+<line x1="32" y1="160" x2="306" y2="160" stroke="#eaeef2"/>
+<text x="32" y="183" font-size="13.5" fill="#16191d" font-weight="650" text-anchor="start">UDP loopback</text>
+<text x="32" y="200" font-size="11.5" fill="#57606a" font-weight="400" text-anchor="start">libcsp's UDP interface</text>
+<line x1="622.4" y1="182" x2="681.9" y2="182" stroke="#16191d" stroke-width="1.4"/>
+<circle cx="681.9" cy="182" r="6" fill="#16191d"/>
+<circle cx="622.4" cy="182" r="5.3" fill="#fff" stroke="#16191d" stroke-width="1.8"/>
+<text x="622.4078452421707" y="170" font-size="12" fill="#16191d" font-weight="600" text-anchor="middle">195</text>
+<text x="681.9381289854305" y="170" font-size="12" fill="#16191d" font-weight="600" text-anchor="middle">357</text>
+<line x1="32" y1="216" x2="306" y2="216" stroke="#eaeef2"/>
+<text x="32" y="239" font-size="13.5" fill="#16191d" font-weight="650" text-anchor="start">ZeroMQ hub, tuned</text>
+<text x="32" y="256" font-size="11.5" fill="#57606a" font-weight="400" text-anchor="start">local sockets, broker raised by hand</text>
+<line x1="748.5" y1="238" x2="910.5" y2="238" stroke="#16191d" stroke-width="1.4"/>
+<circle cx="910.5" cy="238" r="6" fill="#16191d"/>
+<circle cx="748.5" cy="238" r="5.3" fill="#fff" stroke="#16191d" stroke-width="1.8"/>
+<text x="748.5030787494225" y="226" font-size="12" fill="#16191d" font-weight="600" text-anchor="middle">702</text>
+<text x="910.462210804892" y="226" font-size="12" fill="#16191d" font-weight="600" text-anchor="middle">3,638</text>
+<line x1="32" y1="272" x2="306" y2="272" stroke="#eaeef2"/>
+<text x="32" y="295" font-size="13.5" fill="#16191d" font-weight="650" text-anchor="start">ZeroMQ hub</text>
+<text x="32" y="312" font-size="11.5" fill="#57606a" font-weight="400" text-anchor="start">libcsp's stock proxy, default settings</text>
+<line x1="824.7" y1="294" x2="1010" y2="294" stroke="#c62828" stroke-width="1.4" stroke-dasharray="4 4"/>
+<circle cx="1010" cy="294" r="8" fill="#c62828"/><path d="M1006.8 290.8L1013.2 297.2M1013.2 290.8L1006.8 297.2" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>
+<text x="1026" y="298" font-size="12" fill="#c62828" font-weight="650" text-anchor="start">nothing delivered</text>
+<circle cx="824.7" cy="294" r="5.3" fill="#fff" stroke="#16191d" stroke-width="1.8"/>
+<text x="824.6806545518323" y="282" font-size="12" fill="#16191d" font-weight="600" text-anchor="middle">1,522</text>
+<circle cx="38" cy="376" r="5.3" fill="#fff" stroke="#16191d" stroke-width="1.8"/>
+<text x="52" y="380" font-size="12" fill="#16191d" font-weight="400" text-anchor="start">quiet machine</text>
+<circle cx="160" cy="376" r="6" fill="#16191d"/>
+<text x="174" y="380" font-size="12" fill="#16191d" font-weight="400" text-anchor="start">CPU kept busy by lower priority work</text>
+<text x="1168" y="380" font-size="11.5" fill="#8c959f" font-weight="400" text-anchor="end">Figure 4. QNX 8.0 quick start image under QEMU. Log: results/qnx-x86_64/bench/bench.log</text>
 </svg>
